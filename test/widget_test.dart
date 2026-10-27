@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:heladera_app/main.dart';
+import 'package:heladera_app/models/family_profile.dart';
+import 'package:heladera_app/models/food_category.dart';
+import 'package:heladera_app/models/grocery_item.dart';
+import 'package:heladera_app/repositories/in_memory_grocery_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const List<GroceryItem> _seed = <GroceryItem>[
+  GroceryItem(
+    id: 'leche',
+    name: 'Leche',
+    category: FoodCategory.lacteos,
+  ),
+  GroceryItem(
+    id: 'queso',
+    name: 'Queso cremoso',
+    category: FoodCategory.lacteos,
+    quantity: 1,
+  ),
+  GroceryItem(
+    id: 'yogur',
+    name: 'Yogur',
+    category: FoodCategory.lacteos,
+    quantity: 2,
+  ),
+];
+
+Future<InMemoryGroceryRepository> _pumpApp(
+  WidgetTester tester, {
+  List<GroceryItem> items = const <GroceryItem>[],
+  FamilyProfile? profile = FamilyProfile.lorena,
+}) async {
+  final repository = InMemoryGroceryRepository(initialItems: items);
+  addTearDown(repository.dispose);
+  await tester.pumpWidget(
+    HeladeraApp(
+      repository: repository,
+      deviceId: 'device-test',
+      initialProfile: profile,
+    ),
+  );
+  await tester.pumpAndSettle();
+  return repository;
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('muestra el estado vacío y permite agregar un alimento',
+      (tester) async {
+    await _pumpApp(tester);
+
+    expect(find.text('Tu heladera está vacía'), findsOneWidget);
+    expect(find.text('Todos'), findsOneWidget);
+    expect(find.textContaining('email'), findsNothing);
+
+    await tester.tap(find.byTooltip('Agregar alimento'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Leche');
+    await tester.ensureVisible(find.text('Agregar a la lista'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar a la lista'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leche'), findsOneWidget);
+    expect(find.text('FALTA'), findsOneWidget);
+  });
+
+  testWidgets('muestra 3 tarjetas por fila y cambia la cantidad',
+      (tester) async {
+    await _pumpApp(tester, items: _seed);
+
+    expect(find.text('FALTA'), findsOneWidget);
+    expect(find.text('EN STOCK'), findsNWidgets(2));
+
+    final grid = tester.widget<GridView>(find.byType(GridView).first);
+    final delegate =
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount, 3);
+
+    final lecheTop = tester.getTopLeft(find.text('Leche')).dy;
+    final quesoTop = tester.getTopLeft(find.text('Queso cremoso')).dy;
+    final yogurTop = tester.getTopLeft(find.text('Yogur')).dy;
+    expect(quesoTop, lecheTop);
+    expect(yogurTop, lecheTop);
+
+    await tester.tap(find.byTooltip('Agregar una unidad de Leche'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FALTA'), findsNothing);
+    expect(find.text('EN STOCK'), findsNWidgets(3));
+
+    await tester.tap(find.byTooltip('Quitar una unidad de Leche'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FALTA'), findsOneWidget);
+  });
+
+  testWidgets('permite eliminar deslizando y deshacer', (tester) async {
+    await _pumpApp(tester, items: _seed);
+
+    await tester.drag(find.text('Leche'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Leche'), findsNothing);
+    expect(find.text('Deshacer'), findsOneWidget);
+
+    await tester.tap(find.text('Deshacer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leche'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Eliminar Leche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leche'), findsNothing);
+  });
+
+  testWidgets('compra seleccionada y repone solo esa cantidad', (tester) async {
+    final repository = await _pumpApp(tester, items: _seed);
+
+    await tester.tap(find.text('Faltantes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tildá lo que compraste'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Seleccionar Leche para comprar').first);
+    await tester.pumpAndSettle();
+    expect(find.text('1 producto · 1 unidad'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Comprar una unidad más de Leche'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 producto · 2 unidades'), findsOneWidget);
+
+    await tester.tap(find.text('Comprado'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirmar compra'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Comprado'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        repository.items.singleWhere((item) => item.id == 'leche').quantity, 2);
+    expect(
+        repository.items.singleWhere((item) => item.id == 'queso').quantity, 1);
+    expect(
+        repository.items.singleWhere((item) => item.id == 'yogur').quantity, 2);
+    expect(find.text('Leche'), findsNothing);
+    expect(find.text('Tildá lo que compraste'), findsNothing);
+    expect(find.text('¡No falta nada!'), findsOneWidget);
+  });
+
+  testWidgets('recibe cambios de otro dispositivo', (tester) async {
+    final repository = await _pumpApp(tester, items: _seed);
+    expect(find.text('FALTA'), findsOneWidget);
+
+    await repository.adjustQuantity(
+      'leche',
+      1,
+      actor: FamilyProfile.horacio,
+      deviceId: 'device-horacio',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('FALTA'), findsNothing);
+    expect(find.text('EN STOCK'), findsNWidgets(3));
+  });
+
+  testWidgets('permite elegir y cambiar de perfil sin contraseña',
+      (tester) async {
+    await _pumpApp(tester, profile: null);
+
+    expect(find.textContaining('Quién está usando'), findsOneWidget);
+    expect(find.text('Lorena'), findsOneWidget);
+    expect(find.text('Horacio'), findsOneWidget);
+    expect(find.text('Ulises'), findsOneWidget);
+
+    await tester.tap(find.text('Lorena'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Perfil: Lorena (Mamá)'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Perfil: Lorena (Mamá)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Horacio'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Perfil: Horacio (Papá)'), findsOneWidget);
+  });
+
+  testWidgets('muestra la actividad reciente', (tester) async {
+    await _pumpApp(tester, items: _seed);
+
+    await tester.tap(find.byTooltip('Actividad reciente'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Actividad reciente'), findsOneWidget);
+    expect(find.text('Todavía no hay actividad.'), findsOneWidget);
+  });
+
+  testWidgets('se renderiza en pantalla angosta y tema oscuro', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearPlatformBrightnessTestValue();
+    });
+
+    await _pumpApp(tester, items: _seed);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Faltantes'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Comprado'), findsOneWidget);
+  });
+}

@@ -1,0 +1,12 @@
+# Copiá este archivo como android/key.properties y completá tus credenciales.
+# key.properties y los keystores están excluidos por android/.gitignore.
+#
+# Generación del keystore (ejecutar una sola vez):
+# keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 \
+#   -validity 10000 -alias upload
+#
+# La ruta de storeFile es relativa a android/app/.
+storePassword=CAMBIAR_PASSWORD
+keyPassword=CAMBIAR_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

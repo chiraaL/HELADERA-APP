@@ -1,0 +1,55 @@
+# Misceláneos
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# VS Code
+.vscode/
+
+# Flutter / Dart
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Símbolos / ofuscación
+app.*.symbols
+app.*.map.json
+
+# Artefactos Android
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# APK de entrega
+/dist/
+
+# Firebase
+android/app/google-services.json
+.firebaserc
+.firebase/
+functions/node_modules/
+functions/.firebase/
+*.serviceAccount.json
+
+# Kotlin / Android local
+android/.kotlin/
+android/.gradle/

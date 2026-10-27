@@ -1,0 +1,329 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:heladera_app/controllers/grocery_controller.dart';
+import 'package:heladera_app/models/activity_event.dart';
+import 'package:heladera_app/models/family_profile.dart';
+import 'package:heladera_app/models/food_category.dart';
+import 'package:heladera_app/models/grocery_item.dart';
+import 'package:heladera_app/models/item_filter.dart';
+import 'package:heladera_app/repositories/in_memory_grocery_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _flushStreams() => pumpEventQueue();
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  GroceryController createController(
+    InMemoryGroceryRepository repository, {
+    FamilyProfile actor = FamilyProfile.lorena,
+  }) {
+    return GroceryController(
+      repository: repository,
+      actor: actor,
+      deviceId: 'device-test',
+    );
+  }
+
+  test('carga vacío y agrega alimentos al repositorio compartido', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+
+    await controller.load();
+    expect(controller.isLoading, isFalse);
+    expect(controller.items, isEmpty);
+
+    final added = await controller.addItem(
+      name: '  Leche  ',
+      category: FoodCategory.lacteos,
+    );
+    expect(added, isNotNull);
+    expect(added!.name, 'Leche');
+    await _flushStreams();
+
+    expect(controller.missingCount, 1);
+    expect(controller.inStockCount, 0);
+    expect(repository.items, hasLength(1));
+    expect(repository.items.first.name, 'Leche');
+    expect(repository.items.first.category, FoodCategory.lacteos);
+    expect(repository.items.first.quantity, 0);
+
+    final activity = await controller.activityStream.first;
+    expect(activity, hasLength(1));
+    expect(activity.first.type, ActivityType.added);
+    expect(activity.first.actorName, 'Lorena');
+  });
+
+  test('evita nombres duplicados sin distinguir mayúsculas', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    await controller.addItem(name: 'Leche', category: FoodCategory.lacteos);
+    await _flushStreams();
+    final duplicate = await controller.addItem(
+      name: 'LECHE',
+      category: FoodCategory.bebidas,
+    );
+    await _flushStreams();
+
+    expect(duplicate, isNull);
+    expect(controller.totalCount, 1);
+    expect(controller.isNameTaken('leche'), isTrue);
+  });
+
+  test('ajusta la cantidad y deriva el estado', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    final item = await controller.addItem(
+      name: 'Queso',
+      category: FoodCategory.lacteos,
+      quantity: 2,
+    );
+    await _flushStreams();
+    expect(item!.quantity, 2);
+    expect(controller.missingCount, 0);
+    expect(controller.inStockCount, 1);
+
+    await controller.changeQuantity(item.id, -2);
+    await _flushStreams();
+    expect(controller.missingCount, 1);
+    expect(controller.inStockCount, 0);
+
+    await controller.changeQuantity(item.id, -5);
+    await _flushStreams();
+    expect(controller.items.first.quantity, 0);
+
+    await controller.changeQuantity(item.id, 5000);
+    await _flushStreams();
+    expect(controller.items.first.quantity, GroceryItem.maxQuantity);
+
+    final activity = await controller.activityStream.first;
+    expect(
+      activity.any((event) => event.type == ActivityType.outOfStock),
+      isTrue,
+    );
+  });
+
+  test('elimina y restaura un alimento', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    final item = await controller.addItem(
+      name: 'Tomate',
+      category: FoodCategory.verduras,
+    );
+    await _flushStreams();
+    final removed = await controller.removeItem(item!.id);
+    await _flushStreams();
+    expect(removed?.name, 'Tomate');
+    expect(controller.items, isEmpty);
+
+    await controller.restoreItem(removed!);
+    await _flushStreams();
+    expect(controller.items, hasLength(1));
+    expect(controller.items.first.name, 'Tomate');
+  });
+
+  test('ordena faltantes primero y filtra/busca', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    await controller.addItem(
+      name: 'Leche',
+      category: FoodCategory.lacteos,
+      quantity: 1,
+    );
+    await controller.addItem(
+      name: 'Queso',
+      category: FoodCategory.lacteos,
+    );
+    await controller.addItem(
+      name: 'Tomate',
+      category: FoodCategory.verduras,
+    );
+    await _flushStreams();
+
+    expect(
+      controller.visibleItems.map((item) => item.name).toList(),
+      <String>['Queso', 'Leche', 'Tomate'],
+    );
+
+    await controller.setFilter(ItemFilter.missing);
+    expect(
+      controller.visibleItems.map((item) => item.name).toList(),
+      <String>['Queso', 'Tomate'],
+    );
+
+    controller.setQuery('tom');
+    expect(
+      controller.visibleItems.map((item) => item.name).toList(),
+      <String>['Tomate'],
+    );
+  });
+
+  test('persiste el filtro seleccionado en este celular', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    await controller.setFilter(ItemFilter.inStock);
+
+    final secondController = createController(repository);
+    addTearDown(secondController.dispose);
+    await secondController.load();
+    expect(secondController.filter, ItemFilter.inStock);
+  });
+
+  test('compra solo lo tildado, con la cantidad indicada y sin pisar stock',
+      () async {
+    final repository = InMemoryGroceryRepository(
+      initialItems: const <GroceryItem>[
+        GroceryItem(
+          id: 'leche',
+          name: 'Leche',
+          category: FoodCategory.lacteos,
+        ),
+        GroceryItem(
+          id: 'queso',
+          name: 'Queso',
+          category: FoodCategory.lacteos,
+        ),
+        GroceryItem(
+          id: 'yogur',
+          name: 'Yogur',
+          category: FoodCategory.lacteos,
+          quantity: 2,
+        ),
+      ],
+    );
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    final result = await controller.purchaseItems(<String, int>{
+      'leche': 2,
+      'queso': 1,
+      'yogur': 5,
+    });
+    await _flushStreams();
+
+    expect(result.products, 2);
+    expect(result.units, 3);
+    expect(result.skipped, 1);
+    expect(
+      repository.items.singleWhere((item) => item.id == 'leche').quantity,
+      2,
+    );
+    expect(
+      repository.items.singleWhere((item) => item.id == 'queso').quantity,
+      1,
+    );
+    expect(
+      repository.items.singleWhere((item) => item.id == 'yogur').quantity,
+      2,
+    );
+
+    final activity = await controller.activityStream.first;
+    expect(activity.first.type, ActivityType.purchase);
+    expect(activity.first.actorName, 'Lorena');
+    expect(activity.first.unitCount, 3);
+    expect(activity.first.message, contains('Lorena compró 2 Leche, 1 Queso'));
+  });
+
+  test('si otro celular ya repuso, la compra se omite', () async {
+    final repository = InMemoryGroceryRepository(
+      initialItems: const <GroceryItem>[
+        GroceryItem(
+          id: 'leche',
+          name: 'Leche',
+          category: FoodCategory.lacteos,
+        ),
+      ],
+    );
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    await repository.adjustQuantity(
+      'leche',
+      3,
+      actor: FamilyProfile.horacio,
+      deviceId: 'device-horacio',
+    );
+    await _flushStreams();
+    expect(controller.items.first.quantity, 3);
+
+    final result = await controller.purchaseItems(<String, int>{'leche': 2});
+    expect(result.products, 0);
+    expect(result.skipped, 1);
+    expect(repository.items.first.quantity, 3);
+  });
+
+  test('recibe cambios de otro dispositivo en tiempo real', () async {
+    final repository = InMemoryGroceryRepository(
+      initialItems: const <GroceryItem>[
+        GroceryItem(
+          id: 'leche',
+          name: 'Leche',
+          category: FoodCategory.lacteos,
+        ),
+      ],
+    );
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+    expect(controller.items.first.quantity, 0);
+
+    await repository.adjustQuantity(
+      'leche',
+      2,
+      actor: FamilyProfile.horacio,
+      deviceId: 'device-horacio',
+    );
+    await _flushStreams();
+
+    expect(controller.items.first.quantity, 2);
+    expect(controller.missingCount, 0);
+  });
+}

@@ -1,0 +1,677 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../controllers/grocery_controller.dart';
+import '../models/family_profile.dart';
+import '../models/food_category.dart';
+import '../models/grocery_item.dart';
+import '../models/item_filter.dart';
+import '../repositories/grocery_repository.dart';
+import '../widgets/activity_sheet.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/filter_selector.dart';
+import '../widgets/food_form_sheet.dart';
+import '../widgets/grocery_item_card.dart';
+import '../widgets/purchase_bar.dart';
+import 'profile_selection_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    required this.repository,
+    required this.profile,
+    required this.deviceId,
+    required this.onChangeProfile,
+  });
+
+  final GroceryRepository repository;
+  final FamilyProfile profile;
+  final String deviceId;
+  final ValueChanged<FamilyProfile> onChangeProfile;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final GroceryController _controller;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  final Map<String, int> _purchaseSelection = <String, int>{};
+
+  bool _isSearching = false;
+  bool _isPurchasing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = GroceryController(
+      repository: widget.repository,
+      actor: widget.profile,
+      deviceId: widget.deviceId,
+    );
+    _controller.addListener(_prunePurchaseSelection);
+    unawaited(_controller.load());
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_prunePurchaseSelection)
+      ..dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  int get _purchaseProductCount => _purchaseSelection.length;
+  int get _purchaseUnitCount =>
+      _purchaseSelection.values.fold(0, (total, value) => total + value);
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final showPurchaseBar = _controller.filter == ItemFilter.missing &&
+            _controller.missingCount > 0;
+
+        return Scaffold(
+          appBar: _buildAppBar(context),
+          floatingActionButton: FloatingActionButton(
+            onPressed: _openAddSheet,
+            tooltip: 'Agregar alimento',
+            child: const Icon(Icons.add_rounded, size: 28),
+          ),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: FilterSelector(
+                    selected: _controller.filter,
+                    counts: <ItemFilter, int>{
+                      for (final filter in ItemFilter.values)
+                        filter: _controller.countFor(filter),
+                    },
+                    onSelected: (filter) =>
+                        unawaited(_controller.setFilter(filter)),
+                  ),
+                ),
+                Expanded(child: _buildContent(context)),
+              ],
+            ),
+          ),
+          bottomNavigationBar:
+              showPurchaseBar ? _buildPurchaseBar(context) : null,
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------- AppBar
+
+  PreferredSizeWidget _buildAppBar(BuildContext context) {
+    return AppBar(
+      titleSpacing: _isSearching ? 4 : 16,
+      title: _isSearching ? _buildSearchField(context) : _buildBrand(context),
+      actions: _isSearching
+          ? [
+              IconButton(
+                onPressed: _closeSearch,
+                tooltip: 'Cerrar búsqueda',
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ]
+          : [
+              IconButton(
+                onPressed: _startSearch,
+                tooltip: 'Buscar',
+                icon: const Icon(Icons.search_rounded),
+              ),
+              IconButton(
+                onPressed: _showActivity,
+                tooltip: 'Actividad reciente',
+                icon: const Icon(Icons.history_rounded),
+              ),
+              IconButton(
+                onPressed: _showProfileSwitcher,
+                tooltip:
+                    'Perfil: ${widget.profile.name} (${widget.profile.role})',
+                icon: CircleAvatar(
+                  radius: 15,
+                  backgroundColor:
+                      Theme.of(context).colorScheme.primaryContainer,
+                  child: Text(
+                    widget.profile.emoji,
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+    );
+  }
+
+  Widget _buildBrand(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final missing = _controller.missingCount;
+    final inStock = _controller.inStockCount;
+    final summary = _controller.isLoading
+        ? 'Conectando con la heladera…'
+        : '${missing == 1 ? '1 faltante' : '$missing faltantes'}'
+            ' · ${inStock == 1 ? '1 en stock' : '$inStock en stock'}';
+
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+            Icons.kitchen_rounded,
+            color: scheme.onPrimary,
+            size: 23,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Heladera App',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return TextField(
+      controller: _searchController,
+      focusNode: _searchFocusNode,
+      autofocus: true,
+      textInputAction: TextInputAction.search,
+      onChanged: _controller.setQuery,
+      onSubmitted: (_) => _searchFocusNode.unfocus(),
+      style: theme.textTheme.bodyLarge,
+      decoration: InputDecoration(
+        hintText: 'Buscar alimento o categoría',
+        border: InputBorder.none,
+        isDense: true,
+        hintStyle: theme.textTheme.bodyLarge?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  void _startSearch() {
+    setState(() => _isSearching = true);
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    _controller.setQuery('');
+    _searchFocusNode.unfocus();
+    setState(() => _isSearching = false);
+  }
+
+  // ---------------------------------------------------------------- Lista
+
+  Widget _buildContent(BuildContext context) {
+    if (_controller.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final visible = _controller.visibleItems;
+    if (visible.isEmpty) return _buildEmptyState(context);
+    return _buildGroupedList(context, visible);
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    if (_controller.query.isNotEmpty) {
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: 'Sin resultados',
+        message:
+            'No encontramos "${_controller.query}". Probá con otro nombre o categoría.',
+      );
+    }
+
+    if (_controller.totalCount == 0) {
+      return EmptyState(
+        icon: Icons.kitchen_outlined,
+        title: 'Tu heladera está vacía',
+        message:
+            'Agregá los alimentos que tenés. El stock se comparte entre los 3 celulares.',
+        actionLabel: 'Agregar alimento',
+        onAction: _openAddSheet,
+      );
+    }
+
+    return switch (_controller.filter) {
+      ItemFilter.missing => EmptyState(
+          icon: Icons.task_alt_rounded,
+          title: '¡No falta nada!',
+          message:
+              'No hay productos con cantidad 0. Si algo se termina, bajá su cantidad a 0 para que aparezca acá.',
+          actionLabel: 'Ver todos',
+          actionIcon: Icons.list_alt_rounded,
+          onAction: () => unawaited(_controller.setFilter(ItemFilter.all)),
+        ),
+      ItemFilter.inStock => EmptyState(
+          icon: Icons.inventory_2_outlined,
+          title: 'Nada en stock todavía',
+          message:
+              'Poné en 1 o más la cantidad de los productos que tengas en la heladera.',
+          actionLabel: 'Ver todos',
+          actionIcon: Icons.list_alt_rounded,
+          onAction: () => unawaited(_controller.setFilter(ItemFilter.all)),
+        ),
+      ItemFilter.all => EmptyState(
+          icon: Icons.kitchen_outlined,
+          title: 'Tu heladera está vacía',
+          message:
+              'Agregá los alimentos que tenés. El stock se comparte entre los 3 celulares.',
+          actionLabel: 'Agregar alimento',
+          onAction: _openAddSheet,
+        ),
+    };
+  }
+
+  Widget _buildGroupedList(
+    BuildContext context,
+    List<GroceryItem> visibleItems,
+  ) {
+    final purchaseMode = _controller.filter == ItemFilter.missing;
+    final groupedItems = <FoodCategory, List<GroceryItem>>{};
+    for (final item in visibleItems) {
+      groupedItems.putIfAbsent(item.category, () => <GroceryItem>[]).add(item);
+    }
+
+    final children = <Widget>[];
+    for (final category in FoodCategory.values) {
+      final categoryItems = groupedItems[category];
+      if (categoryItems == null || categoryItems.isEmpty) continue;
+
+      children.add(
+        _CategoryHeader(category: category, count: categoryItems.length),
+      );
+      children.add(
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 0.92,
+          ),
+          itemCount: categoryItems.length,
+          itemBuilder: (context, index) {
+            final item = categoryItems[index];
+            return GroceryItemCard(
+              item: item,
+              purchaseMode: purchaseMode,
+              selectedForPurchase: _purchaseSelection.containsKey(item.id),
+              purchaseQuantity: _purchaseSelection[item.id] ?? 1,
+              onPurchaseSelected: () => _togglePurchase(item),
+              onPurchaseQuantityChanged: (quantity) =>
+                  _setPurchaseQuantity(item, quantity),
+              onDecrement: () => _changeQuantity(item, -1),
+              onIncrement: () => _changeQuantity(item, 1),
+              onEdit: () => _openEditSheet(item),
+              onDelete: () => _handleDelete(item),
+            );
+          },
+        ),
+      );
+      children.add(const SizedBox(height: 4));
+    }
+    children.add(const SizedBox(height: 96));
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: children,
+    );
+  }
+
+  Widget _buildPurchaseBar(BuildContext context) {
+    return PurchaseBar(
+      productCount: _purchaseProductCount,
+      unitCount: _purchaseUnitCount,
+      busy: _isPurchasing,
+      onPressed: _confirmPurchase,
+    );
+  }
+
+  // ------------------------------------------------------------- Compra
+
+  void _prunePurchaseSelection() {
+    final missingIds = _controller.items
+        .where((item) => !item.inStock)
+        .map((item) => item.id)
+        .toSet();
+    _purchaseSelection.removeWhere((id, _) => !missingIds.contains(id));
+  }
+
+  void _togglePurchase(GroceryItem item) {
+    setState(() {
+      if (_purchaseSelection.remove(item.id) == null) {
+        _purchaseSelection[item.id] = 1;
+      }
+    });
+  }
+
+  void _setPurchaseQuantity(GroceryItem item, int quantity) {
+    final clamped = quantity.clamp(1, GroceryItem.maxQuantity).toInt();
+    setState(() => _purchaseSelection[item.id] = clamped);
+  }
+
+  Future<void> _confirmPurchase() async {
+    if (_purchaseSelection.isEmpty || _isPurchasing) return;
+
+    final productCount = _purchaseProductCount;
+    final unitCount = _purchaseUnitCount;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmar compra'),
+        content: Text(
+          '${widget.profile.name} va a reponer $productCount '
+          '${productCount == 1 ? 'producto' : 'productos'} '
+          '($unitCount ${unitCount == 1 ? 'unidad' : 'unidades'}).\n\n'
+          'El stock se va a actualizar en los 3 celulares.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Comprado'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isPurchasing = true);
+    final selected = Map<String, int>.from(_purchaseSelection);
+    try {
+      final result = await _controller.purchaseItems(selected);
+      if (!mounted) return;
+
+      setState(() {
+        _purchaseSelection.clear();
+        _isPurchasing = false;
+      });
+
+      if (!result.hasPurchases) {
+        _showSnackBar(
+          'Esos productos ya estaban en stock. La lista se actualizó.',
+        );
+        return;
+      }
+
+      final base = '${widget.profile.name} repuso ${result.units} '
+          '${result.units == 1 ? 'unidad' : 'unidades'} '
+          'de ${result.products} '
+          '${result.products == 1 ? 'producto' : 'productos'}.';
+      _showSnackBar(
+        result.skipped == 0
+            ? base
+            : '$base ${result.skipped} ya estaban en stock.',
+        action: SnackBarAction(
+          label: 'Ver stock',
+          onPressed: () => unawaited(_controller.setFilter(ItemFilter.all)),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isPurchasing = false);
+      _showSnackBar(
+        'No se pudo confirmar la compra. Revisá la conexión e intentá de nuevo.',
+      );
+    }
+  }
+
+  // ------------------------------------------------------------- Acciones
+
+  Future<void> _changeQuantity(GroceryItem item, int delta) async {
+    final previousQuantity = item.quantity;
+    try {
+      final nextQuantity = await _controller.changeQuantity(item.id, delta);
+      if (!mounted) return;
+
+      final leavesCurrentFilter = (_controller.filter == ItemFilter.missing &&
+              previousQuantity == 0 &&
+              nextQuantity > 0) ||
+          (_controller.filter == ItemFilter.inStock &&
+              previousQuantity > 0 &&
+              nextQuantity == 0);
+      if (!leavesCurrentFilter) return;
+
+      _showSnackBar(
+        nextQuantity == 0
+            ? '"${item.name}" ahora falta.'
+            : '"${item.name}" ahora está en stock.',
+        action: SnackBarAction(
+          label: 'Ver todos',
+          onPressed: () => unawaited(_controller.setFilter(ItemFilter.all)),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar(
+        'No se pudo cambiar la cantidad. Revisá la conexión.',
+      );
+    }
+  }
+
+  Future<void> _openAddSheet() async {
+    if (_isSearching) _closeSearch();
+
+    final result = await FoodFormSheet.show(
+      context,
+      takenNames:
+          _controller.items.map((item) => item.name.toLowerCase()).toSet(),
+    );
+    if (result == null || !mounted) return;
+
+    try {
+      final added = await _controller.addItem(
+        name: result.name,
+        category: result.category,
+        quantity: result.quantity,
+      );
+      if (!mounted) return;
+
+      if (added == null) {
+        _showSnackBar('Ya tenés un alimento con ese nombre en la lista.');
+        return;
+      }
+
+      final hiddenByFilter =
+          (_controller.filter == ItemFilter.missing && added.inStock) ||
+              (_controller.filter == ItemFilter.inStock && !added.inStock);
+
+      _showSnackBar(
+        '"${added.name}" se agregó a la lista.',
+        action: hiddenByFilter
+            ? SnackBarAction(
+                label: 'Ver todos',
+                onPressed: () =>
+                    unawaited(_controller.setFilter(ItemFilter.all)),
+              )
+            : null,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar(
+        'No se pudo agregar el alimento. Revisá la conexión.',
+      );
+    }
+  }
+
+  Future<void> _openEditSheet(GroceryItem item) async {
+    final result = await FoodFormSheet.show(
+      context,
+      initialItem: item,
+      takenNames: _controller.items
+          .where((existing) => existing.id != item.id)
+          .map((existing) => existing.name.toLowerCase())
+          .toSet(),
+    );
+    if (result == null || !mounted) return;
+
+    try {
+      final updated = await _controller.updateItem(
+        item.id,
+        name: result.name,
+        category: result.category,
+        quantity: result.quantity,
+      );
+      if (!mounted) return;
+      _showSnackBar(
+        updated
+            ? 'Cambios guardados.'
+            : 'Ya tenés otro alimento con ese nombre.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar(
+        'No se pudieron guardar los cambios. Revisá la conexión.',
+      );
+    }
+  }
+
+  void _handleDelete(GroceryItem item) {
+    unawaited(_deleteItem(item));
+  }
+
+  Future<void> _deleteItem(GroceryItem item) async {
+    try {
+      final removed = await _controller.removeItem(item.id);
+      if (!mounted || removed == null) return;
+      _showSnackBar(
+        '"${item.name}" eliminado',
+        action: SnackBarAction(
+          label: 'Deshacer',
+          onPressed: () => unawaited(_restoreItem(removed)),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar(
+        'No se pudo eliminar el alimento. Revisá la conexión.',
+      );
+    }
+  }
+
+  Future<void> _restoreItem(GroceryItem item) async {
+    try {
+      await _controller.restoreItem(item);
+    } catch (error) {
+      if (!mounted) return;
+      _showSnackBar('No se pudo restaurar el alimento.');
+    }
+  }
+
+  // --------------------------------------------------------- Navegación
+
+  void _showActivity() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => ActivitySheet(
+        activityStream: _controller.activityStream,
+      ),
+    );
+  }
+
+  void _showProfileSwitcher() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => ProfileSwitcherSheet(
+        current: widget.profile,
+        onSelected: widget.onChangeProfile,
+      ),
+    );
+  }
+
+  void _showSnackBar(String message, {SnackBarAction? action}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+}
+
+/// Cabecera de grupo por categoría con su contador.
+class _CategoryHeader extends StatelessWidget {
+  const _CategoryHeader({required this.category, required this.count});
+
+  final FoodCategory category;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.1,
+      color: scheme.onSurfaceVariant,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Row(
+        children: [
+          Text(category.emoji, style: const TextStyle(fontSize: 14)),
+          const SizedBox(width: 7),
+          Text(category.label.toUpperCase(), style: labelStyle),
+          const SizedBox(width: 10),
+          Expanded(child: Divider(color: scheme.outlineVariant)),
+          const SizedBox(width: 10),
+          Text('$count', style: labelStyle),
+        ],
+      ),
+    );
+  }
+}
