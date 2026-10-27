@@ -8,9 +8,22 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones y **19 tests** aprobados. Falta
-descargar `android/app/google-services.json` para compilar el APK final con
-Firebase. Ver [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
+**Estado:** `flutter analyze` sin observaciones, **19 tests** aprobados y **APK de
+release compilado**.
+
+## APK listo para instalar
+
+- Archivo: `dist\HeladeraApp-1.2.0.apk`
+- Tamaño: **51,3 MB**
+- Paquete: `com.heladera.heladera_app`
+- Versión: `1.2.0+3` (`versionCode 3`)
+- Android mínimo: **7.0** (`minSdk 24`)
+- Firma: **debug** (válida para instalar por fuera de Play Store)
+- SHA-256: `83FD10D2A9F87BA156AC8ED027CB3AD43A403BBC6B3857E2E370D0462966F931`
+
+La sincronización y la compra funcionan con este APK. Las notificaciones push
+quedan pendientes de desplegar las Cloud Functions.
+
 
 ## Funcionalidades
 
@@ -25,10 +38,9 @@ Firebase. Ver [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
   - elegí cuántas unidades reponer de cada uno;
   - tocá **Comprado** para actualizar el stock.
   - Si otro integrante ya repuso un producto, la app lo omite y avisa.
-- **Notificaciones push**:
-  - cuando un producto pasa de tener stock a **0**;
-  - cuando alguien confirma una **compra**;
-  - el celular que originó el cambio no recibe su propia notificación.
+- **Notificaciones push (opcionales)**: el código y las Cloud Functions ya están
+  preparados. Para activarlas hay que desplegar las Functions con el plan Blaze.
+  Mientras tanto, la app sincroniza y compra sin avisos.
 - **Actividad reciente** con quién agregó, repuso, eliminó o dejó sin stock cada
   producto.
 - **Filtros con contadores**: Todos, Faltantes y En stock.
@@ -46,8 +58,8 @@ Firebase. Ver [FIREBASE_SETUP.md](FIREBASE_SETUP.md).
 4. Tocá **Comprado** y confirmá.
 5. La app repone **solo los productos tildados**, con la cantidad elegida, y
    registra la compra en la actividad reciente.
-6. Los otros celulares reciben la notificación de compra y ven el stock
-   actualizado.
+6. Los otros celulares ven el stock actualizado. Si las Cloud Functions están
+   desplegadas, también reciben la notificación de compra.
 
 La compra se hace con una transacción de Firestore: si otro celular ya repuso un
 producto, no se pisa ese stock y se cuenta como omitido.
@@ -109,11 +121,12 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá el mismo APK a los tres teléfonos (cable USB, Google Drive, Telegram o
-   ADB).
+1. Pasá `dist\HeladeraApp-1.2.0.apk` a los tres teléfonos (cable USB, Google
+   Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
-   notificaciones (Android 13+).
+   notificaciones (Android 13+). Sin Cloud Functions no se envían push, pero el
+   permiso no afecta la sincronización.
 4. Verificá que los tres tengan internet la primera vez.
 
 Los tres celulares comparten la misma heladera porque usan el mismo
@@ -207,6 +220,6 @@ todos los celulares del hogar, excepto al que originó el cambio.
 - Las notificaciones push necesitan desplegar las Cloud Functions y el plan
   **Blaze** de Firebase (tiene cuota gratuita). La sincronización de la heladera
   funciona sin Functions; solo se pierden los avisos.
-- El APK anterior en `dist/` es de la versión 1.1.0 y no incluye esta
-  funcionalidad. Generá uno nuevo después de configurar Firebase.
+- El APK actual es `dist\HeladeraApp-1.2.0.apk`, compilado con la configuración
+  real de Firebase.
 - Versión actual: `1.2.0+3`.
