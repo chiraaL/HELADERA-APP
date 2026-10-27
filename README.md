@@ -8,18 +8,18 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones, **23 tests** aprobados y **APK de
+**Estado:** `flutter analyze` sin observaciones, **24 tests** aprobados y **APK de
 release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.2.2.apk`
+- Archivo: `dist\HeladeraApp-1.2.3.apk`
 - Tamaño: **51,3 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.2.2+5` (`versionCode 5`)
+- Versión: `1.2.3+6` (`versionCode 6`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `9C2184342EA121ACAE06C403B78CEBC5EEAA67E5CAB315FC4756D91826324F83`
+- SHA-256: `4020AAFC25572DCDB551D463B636F86463F10C938A6EFBDCDD77C98E623F32DC`
 
 La sincronización y la compra funcionan con este APK. Las notificaciones push
 quedan pendientes de desplegar las Cloud Functions.
@@ -34,7 +34,8 @@ quedan pendientes de desplegar las Cloud Functions.
 - **Emoji personalizado por alimento**: elegí el ícono que se muestra en grande
   en cada tarjeta.
 - **Control de cantidad `− 0 +`** en cada tarjeta: **0 = falta** y **más de 0 =
-  en stock**. El cambio se comparte al instante con los demás celulares.
+  en stock**. El número cambia al instante y la confirmación con Firestore se
+  hace en segundo plano.
 - **Reposición desde Faltantes**: si un alimento está en 0, el `+` de la
   pestaña Todos queda bloqueado; se repone comprándolo desde Faltantes.
 - **Toque según la pestaña**: en Todos abre la edición, en Faltantes tilda o
@@ -129,7 +130,7 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.2.2.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.2.3.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
@@ -230,6 +231,6 @@ todos los celulares del hogar, excepto al que originó el cambio.
 - Las notificaciones push necesitan desplegar las Cloud Functions y el plan
   **Blaze** de Firebase (tiene cuota gratuita). La sincronización de la heladera
   funciona sin Functions; solo se pierden los avisos.
-- El APK actual es `dist\HeladeraApp-1.2.2.apk`, compilado con la configuración
+- El APK actual es `dist\HeladeraApp-1.2.3.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.2.2+5`.
+- Versión actual: `1.2.3+6`.

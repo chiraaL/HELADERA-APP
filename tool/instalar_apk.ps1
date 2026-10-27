@@ -1,7 +1,7 @@
 # Instala el APK en un celular Android conectado por USB con depuración habilitada.
 # Uso: powershell -ExecutionPolicy Bypass -File tool/instalar_apk.ps1
 param(
-    [string]$Apk = (Join-Path $PSScriptRoot '..\dist\HeladeraApp-1.2.2.apk')
+    [string]$Apk = (Join-Path $PSScriptRoot '..\dist\HeladeraApp-1.2.3.apk')
 )
 
 $apkPath = Resolve-Path $Apk -ErrorAction SilentlyContinue

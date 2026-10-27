@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heladera_app/controllers/grocery_controller.dart';
 import 'package:heladera_app/models/activity_event.dart';
@@ -122,6 +124,35 @@ void main() {
       activity.any((event) => event.type == ActivityType.outOfStock),
       isTrue,
     );
+  });
+
+  test('actualiza la cantidad en pantalla antes de que el repositorio confirme',
+      () async {
+    final repository = _DelayedGroceryRepository(
+      initialItems: const <GroceryItem>[
+        GroceryItem(
+          id: 'queso',
+          name: 'Queso',
+          category: FoodCategory.lacteos,
+          quantity: 1,
+        ),
+      ],
+    );
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+    expect(controller.items.first.quantity, 1);
+
+    final pending = controller.changeQuantity('queso', 1);
+    expect(controller.items.first.quantity, 2);
+
+    repository.release();
+    expect(await pending, 2);
+    await _flushStreams();
+    expect(controller.items.first.quantity, 2);
   });
 
   test('elimina y restaura un alimento', () async {
@@ -328,4 +359,28 @@ void main() {
     expect(controller.items.first.quantity, 2);
     expect(controller.missingCount, 0);
   });
+}
+
+class _DelayedGroceryRepository extends InMemoryGroceryRepository {
+  _DelayedGroceryRepository({super.initialItems});
+
+  final Completer<void> _gate = Completer<void>();
+
+  void release() => _gate.complete();
+
+  @override
+  Future<int> adjustQuantity(
+    String id,
+    int delta, {
+    required FamilyProfile actor,
+    required String deviceId,
+  }) async {
+    await _gate.future;
+    return super.adjustQuantity(
+      id,
+      delta,
+      actor: actor,
+      deviceId: deviceId,
+    );
+  }
 }

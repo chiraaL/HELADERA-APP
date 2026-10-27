@@ -167,13 +167,42 @@ class GroceryController extends ChangeNotifier {
   }
 
   /// Ajusta la cantidad de unidades de un alimento (0 = falta).
-  Future<int> changeQuantity(String id, int delta) {
-    return _repository.adjustQuantity(
-      id,
-      delta,
-      actor: _actor,
-      deviceId: _deviceId,
-    );
+  ///
+  /// La cantidad se actualiza en pantalla al instante y después se confirma
+  /// contra Firestore. Así el `+`/`-` no espera la ida y vuelta a la red.
+  Future<int> changeQuantity(String id, int delta) async {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) return 0;
+
+    final previous = _items[index];
+    final nextQuantity =
+        (previous.quantity + delta).clamp(0, GroceryItem.maxQuantity).toInt();
+    final appliedDelta = nextQuantity - previous.quantity;
+    if (appliedDelta == 0) return nextQuantity;
+
+    _items[index] = previous.copyWith(quantity: nextQuantity);
+    _notify();
+
+    try {
+      return await _repository.adjustQuantity(
+        id,
+        delta,
+        actor: _actor,
+        deviceId: _deviceId,
+      );
+    } catch (_) {
+      // Si Firestore rechaza el cambio, deshacemos solamente este ajuste.
+      final currentIndex = _items.indexWhere((item) => item.id == id);
+      if (currentIndex != -1) {
+        final current = _items[currentIndex];
+        final reverted = (current.quantity - appliedDelta)
+            .clamp(0, GroceryItem.maxQuantity)
+            .toInt();
+        _items[currentIndex] = current.copyWith(quantity: reverted);
+        _notify();
+      }
+      rethrow;
+    }
   }
 
   /// Confirma la compra de los productos seleccionados.
