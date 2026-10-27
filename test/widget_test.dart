@@ -5,6 +5,7 @@ import 'package:heladera_app/models/family_profile.dart';
 import 'package:heladera_app/models/food_category.dart';
 import 'package:heladera_app/models/grocery_item.dart';
 import 'package:heladera_app/repositories/in_memory_grocery_repository.dart';
+import 'package:heladera_app/widgets/grocery_item_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const List<GroceryItem> _seed = <GroceryItem>[
@@ -71,23 +72,26 @@ void main() {
     expect(find.text('FALTA'), findsOneWidget);
   });
 
-  testWidgets('muestra 3 tarjetas por fila y cambia la cantidad',
+  testWidgets(
+      'muestra tarjetas de ancho completo en una lista y cambia la cantidad',
       (tester) async {
     await _pumpApp(tester, items: _seed);
 
     expect(find.text('FALTA'), findsOneWidget);
     expect(find.text('EN STOCK'), findsNWidgets(2));
+    expect(find.byType(GridView), findsNothing);
+    expect(find.byType(GroceryItemCard), findsNWidgets(3));
 
-    final grid = tester.widget<GridView>(find.byType(GridView).first);
-    final delegate =
-        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-    expect(delegate.crossAxisCount, 3);
+    final screenWidth =
+        tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    final cardWidth = tester.getSize(find.byType(GroceryItemCard).first).width;
+    expect(cardWidth, greaterThan(screenWidth * 0.85));
 
     final lecheTop = tester.getTopLeft(find.text('Leche')).dy;
     final quesoTop = tester.getTopLeft(find.text('Queso cremoso')).dy;
     final yogurTop = tester.getTopLeft(find.text('Yogur')).dy;
-    expect(quesoTop, lecheTop);
-    expect(yogurTop, lecheTop);
+    expect(quesoTop, greaterThan(lecheTop));
+    expect(yogurTop, greaterThan(quesoTop));
 
     await tester.tap(find.byTooltip('Agregar una unidad de Leche'));
     await tester.pumpAndSettle();

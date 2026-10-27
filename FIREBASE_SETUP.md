@@ -166,7 +166,7 @@ build/app/outputs/flutter-apk/app-release.apk
 Copialo a `dist/` si querés conservar una copia con nombre y versión:
 
 ```powershell
-Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.2.0.apk
+Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.2.1.apk
 ```
 
 ## 9. Probar con los tres celulares

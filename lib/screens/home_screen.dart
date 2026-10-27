@@ -325,36 +325,30 @@ class _HomeScreenState extends State<HomeScreen> {
         _CategoryHeader(category: category, count: categoryItems.length),
       );
       children.add(
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-            childAspectRatio: 0.92,
-          ),
-          itemCount: categoryItems.length,
-          itemBuilder: (context, index) {
-            final item = categoryItems[index];
-            return GroceryItemCard(
-              item: item,
-              purchaseMode: purchaseMode,
-              selectedForPurchase: _purchaseSelection.containsKey(item.id),
-              purchaseQuantity: _purchaseSelection[item.id] ?? 1,
-              onPurchaseSelected: () => _togglePurchase(item),
-              onPurchaseQuantityChanged: (quantity) =>
-                  _setPurchaseQuantity(item, quantity),
-              onDecrement: () => _changeQuantity(item, -1),
-              onIncrement: () => _changeQuantity(item, 1),
-              onEdit: () => _openEditSheet(item),
-              onDelete: () => _handleDelete(item),
-            );
-          },
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final item in categoryItems)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: GroceryItemCard(
+                  item: item,
+                  purchaseMode: purchaseMode,
+                  selectedForPurchase: _purchaseSelection.containsKey(item.id),
+                  purchaseQuantity: _purchaseSelection[item.id] ?? 1,
+                  onPurchaseSelected: () => _togglePurchase(item),
+                  onPurchaseQuantityChanged: (quantity) =>
+                      _setPurchaseQuantity(item, quantity),
+                  onDecrement: () => _changeQuantity(item, -1),
+                  onIncrement: () => _changeQuantity(item, 1),
+                  onEdit: () => _openEditSheet(item),
+                  onDelete: () => _handleDelete(item),
+                ),
+              ),
+          ],
         ),
       );
-      children.add(const SizedBox(height: 4));
+      children.add(const SizedBox(height: 6));
     }
     children.add(const SizedBox(height: 96));
 

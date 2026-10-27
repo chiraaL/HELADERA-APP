@@ -13,13 +13,13 @@ release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.2.0.apk`
+- Archivo: `dist\HeladeraApp-1.2.1.apk`
 - Tamaño: **51,3 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.2.0+3` (`versionCode 3`)
+- Versión: `1.2.1+4` (`versionCode 4`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `83FD10D2A9F87BA156AC8ED027CB3AD43A403BBC6B3857E2E370D0462966F931`
+- SHA-256: `85A0F527D144A10D2785336117CB8B3787DD15C64341EE3218F0F339EAEF0105`
 
 La sincronización y la compra funcionan con este APK. Las notificaciones push
 quedan pendientes de desplegar las Cloud Functions.
@@ -30,7 +30,7 @@ quedan pendientes de desplegar las Cloud Functions.
 - **Una heladera compartida por 3 celulares** con sincronización en tiempo real.
 - **Perfiles familiares sin contraseña**: Lorena, Horacio y Ulises. El perfil se
   elige una vez y se puede cambiar desde la pantalla principal.
-- **Cuadrícula de 3 columnas** con tarjetas compactas.
+- **Lista vertical de tarjetas de ancho completo**, agrupadas por categoría.
 - **Control de cantidad `− 0 +`** en cada tarjeta: **0 = falta** y **más de 0 =
   en stock**. El cambio se comparte al instante con los demás celulares.
 - **Pestaña Faltantes con compra asistida**:
@@ -52,7 +52,8 @@ quedan pendientes de desplegar las Cloud Functions.
 
 ## Cómo funciona la compra
 
-1. En **Faltantes**, tocá el tilde o el botón **Comprar** de cada producto.
+1. En **Faltantes**, tocá el tilde o el botón **Agregar a la compra** de cada
+   producto.
 2. Ajustá las unidades compradas con `−` y `+`.
 3. La barra inferior muestra cuántos productos y unidades llevás.
 4. Tocá **Comprado** y confirmá.
@@ -121,7 +122,7 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.2.0.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.2.1.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
@@ -149,7 +150,7 @@ flutter test
 - `test/grocery_controller_test.dart`: alta, duplicados, cantidades, límites,
   filtros, compra transaccional, omisión de productos ya repuestos y cambios en
   tiempo real.
-- `test/widget_test.dart`: estado vacío, alta, cuadrícula de 3 columnas, stepper,
+- `test/widget_test.dart`: estado vacío, alta, lista de ancho completo, stepper,
   eliminación con deshacer, compra asistida, perfiles, actividad y pantalla
   angosta en tema oscuro.
 - `test/profile_service_test.dart`: persistencia del perfil e identificador
@@ -220,6 +221,6 @@ todos los celulares del hogar, excepto al que originó el cambio.
 - Las notificaciones push necesitan desplegar las Cloud Functions y el plan
   **Blaze** de Firebase (tiene cuota gratuita). La sincronización de la heladera
   funciona sin Functions; solo se pierden los avisos.
-- El APK actual es `dist\HeladeraApp-1.2.0.apk`, compilado con la configuración
+- El APK actual es `dist\HeladeraApp-1.2.1.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.2.0+3`.
+- Versión actual: `1.2.1+4`.

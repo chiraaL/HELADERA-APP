@@ -4,8 +4,8 @@ import '../models/grocery_item.dart';
 
 /// Control `−  cantidad  +` para contar unidades de un alimento.
 ///
-/// [dense] se usa dentro de las tarjetas de la cuadrícula; el modo normal
-/// queda para el formulario de alta/edición.
+/// [dense] se usa dentro de las tarjetas de la lista; el modo normal queda
+/// para el formulario de alta/edición.
 class QuantityStepper extends StatelessWidget {
   const QuantityStepper({
     super.key,
@@ -28,15 +28,15 @@ class QuantityStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final height = dense ? 32.0 : 52.0;
-    final iconSize = dense ? 14.0 : 22.0;
-    final numberWidth = dense ? 28.0 : 72.0;
+    final height = dense ? 38.0 : 52.0;
+    final iconSize = dense ? 16.0 : 22.0;
+    final numberWidth = dense ? 32.0 : 72.0;
 
     return Material(
       color: scheme.surfaceContainerHighest.withValues(
         alpha: dense ? 0.72 : 0.5,
       ),
-      borderRadius: BorderRadius.circular(dense ? 10 : 15),
+      borderRadius: BorderRadius.circular(dense ? 11 : 15),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         height: height,
@@ -60,7 +60,7 @@ class QuantityStepper extends StatelessWidget {
                     child: Text(
                       '$quantity',
                       style: TextStyle(
-                        fontSize: dense ? 13.5 : 22,
+                        fontSize: dense ? 14.5 : 22,
                         fontWeight: FontWeight.w800,
                         height: 1,
                         color: scheme.onSurface,
