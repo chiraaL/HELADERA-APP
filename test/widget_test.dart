@@ -63,6 +63,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'Leche');
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Agregar a la lista'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Agregar a la lista'));
@@ -72,10 +73,65 @@ void main() {
     expect(find.text('FALTA'), findsOneWidget);
   });
 
-  testWidgets(
-      'muestra tarjetas de ancho completo en una lista y cambia la cantidad',
+  testWidgets('permite elegir el emoji que se muestra en la tarjeta',
+      (tester) async {
+    await _pumpApp(tester);
+
+    await tester.tap(find.byTooltip('Agregar alimento'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Frutillas');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byTooltip('Elegir emoji 🍓'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Elegir emoji 🍓'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Agregar a la lista'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agregar a la lista'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Frutillas'), findsOneWidget);
+    expect(find.text('🍓'), findsOneWidget);
+  });
+
+  testWidgets('edita solo desde Todos y en Faltantes toca para tildar',
       (tester) async {
     await _pumpApp(tester, items: _seed);
+
+    await tester.tap(find.text('Faltantes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leche'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 producto · 1 unidad'), findsOneWidget);
+    expect(find.text('Editar alimento'), findsNothing);
+
+    await tester.tap(find.text('Leche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tildá lo que compraste'), findsOneWidget);
+
+    await tester.tap(find.text('Todos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar alimento'), findsOneWidget);
+
+    Navigator.of(tester.element(find.text('Editar alimento'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Editar alimento'), findsNothing);
+
+    await tester.tap(find.text('En stock'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Queso cremoso'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar alimento'), findsNothing);
+  });
+
+  testWidgets('muestra tarjetas de ancho completo y bloquea el + cuando falta',
+      (tester) async {
+    final repository = await _pumpApp(tester, items: _seed);
 
     expect(find.text('FALTA'), findsOneWidget);
     expect(find.text('EN STOCK'), findsNWidgets(2));
@@ -93,16 +149,37 @@ void main() {
     expect(quesoTop, greaterThan(lecheTop));
     expect(yogurTop, greaterThan(quesoTop));
 
-    await tester.tap(find.byTooltip('Agregar una unidad de Leche'));
+    await tester.tap(
+      find.byTooltip('Para reponerlo, compralo desde Faltantes'),
+    );
     await tester.pumpAndSettle();
-
-    expect(find.text('FALTA'), findsNothing);
-    expect(find.text('EN STOCK'), findsNWidgets(3));
-
-    await tester.tap(find.byTooltip('Quitar una unidad de Leche'));
-    await tester.pumpAndSettle();
-
     expect(find.text('FALTA'), findsOneWidget);
+    expect(find.text('Editar alimento'), findsNothing);
+    expect(
+      repository.items.singleWhere((item) => item.id == 'leche').quantity,
+      0,
+    );
+
+    await tester.tap(find.byTooltip('Agregar una unidad de Queso cremoso'));
+    await tester.pumpAndSettle();
+    expect(find.text('FALTA'), findsOneWidget);
+    expect(find.text('EN STOCK'), findsNWidgets(2));
+    expect(
+      repository.items.singleWhere((item) => item.id == 'queso').quantity,
+      2,
+    );
+
+    await tester.tap(find.byTooltip('Quitar una unidad de Queso cremoso'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Quitar una unidad de Queso cremoso'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FALTA'), findsNWidgets(2));
+    expect(find.text('EN STOCK'), findsOneWidget);
+    expect(
+      repository.items.singleWhere((item) => item.id == 'queso').quantity,
+      0,
+    );
   });
 
   testWidgets('permite eliminar deslizando y deshacer', (tester) async {

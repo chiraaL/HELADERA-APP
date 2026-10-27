@@ -278,6 +278,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
       'name': item.name,
       'category': item.category.name,
       'quantity': item.quantity,
+      'emoji': item.emoji,
       'updatedAt': FieldValue.serverTimestamp(),
       'updatedBy': actor.id,
       'updatedByName': actor.name,

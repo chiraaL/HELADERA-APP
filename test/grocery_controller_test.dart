@@ -43,9 +43,11 @@ void main() {
     final added = await controller.addItem(
       name: '  Leche  ',
       category: FoodCategory.lacteos,
+      emoji: '🥛',
     );
     expect(added, isNotNull);
     expect(added!.name, 'Leche');
+    expect(added.emoji, '🥛');
     await _flushStreams();
 
     expect(controller.missingCount, 1);

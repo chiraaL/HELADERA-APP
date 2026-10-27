@@ -13,6 +13,7 @@ class GroceryItem {
     required this.name,
     required this.category,
     this.quantity = 0,
+    this.emoji = '',
   });
 
   /// Límite superior para evitar cantidades absurdas.
@@ -37,6 +38,7 @@ class GroceryItem {
           ? FoodCategory.fromName(json['category'] as String)
           : FoodCategory.otros,
       quantity: _readQuantity(json),
+      emoji: json['emoji'] is String ? (json['emoji'] as String).trim() : '',
     );
   }
 
@@ -45,18 +47,29 @@ class GroceryItem {
   final FoodCategory category;
   final int quantity;
 
+  /// Emoji elegido para mostrar en la tarjeta. Si está vacío se usa el emoji
+  /// de la categoría.
+  final String emoji;
+
   bool get inStock => quantity > 0;
+
+  String get displayEmoji {
+    final cleanEmoji = emoji.trim();
+    return cleanEmoji.isEmpty ? category.emoji : cleanEmoji;
+  }
 
   GroceryItem copyWith({
     String? name,
     FoodCategory? category,
     int? quantity,
+    String? emoji,
   }) {
     return GroceryItem(
       id: id,
       name: name ?? this.name,
       category: category ?? this.category,
       quantity: (quantity ?? this.quantity).clamp(0, maxQuantity).toInt(),
+      emoji: emoji ?? this.emoji,
     );
   }
 
@@ -66,6 +79,7 @@ class GroceryItem {
       'name': name,
       'category': category.name,
       'quantity': quantity,
+      'emoji': emoji,
     };
   }
 

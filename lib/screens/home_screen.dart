@@ -341,7 +341,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       _setPurchaseQuantity(item, quantity),
                   onDecrement: () => _changeQuantity(item, -1),
                   onIncrement: () => _changeQuantity(item, 1),
-                  onEdit: () => _openEditSheet(item),
+                  onTap: switch (_controller.filter) {
+                    ItemFilter.all => () => _openEditSheet(item),
+                    ItemFilter.missing => () => _togglePurchase(item),
+                    ItemFilter.inStock => null,
+                  },
                   onDelete: () => _handleDelete(item),
                 ),
               ),
@@ -508,6 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
         name: result.name,
         category: result.category,
         quantity: result.quantity,
+        emoji: result.emoji,
       );
       if (!mounted) return;
 
@@ -555,6 +560,7 @@ class _HomeScreenState extends State<HomeScreen> {
         name: result.name,
         category: result.category,
         quantity: result.quantity,
+        emoji: result.emoji,
       );
       if (!mounted) return;
       _showSnackBar(

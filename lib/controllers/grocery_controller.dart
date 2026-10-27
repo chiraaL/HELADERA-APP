@@ -118,6 +118,7 @@ class GroceryController extends ChangeNotifier {
     required String name,
     required FoodCategory category,
     int quantity = 0,
+    String emoji = '',
   }) async {
     final cleanName = name.trim();
     if (cleanName.isEmpty || _hasName(cleanName)) return null;
@@ -127,6 +128,7 @@ class GroceryController extends ChangeNotifier {
       name: cleanName,
       category: category,
       quantity: quantity.clamp(0, GroceryItem.maxQuantity).toInt(),
+      emoji: emoji.trim(),
     );
     await _repository.addItem(
       item,
@@ -142,6 +144,7 @@ class GroceryController extends ChangeNotifier {
     required String name,
     required FoodCategory category,
     int? quantity,
+    String? emoji,
   }) async {
     final index = _items.indexWhere((item) => item.id == id);
     final cleanName = name.trim();
@@ -153,6 +156,7 @@ class GroceryController extends ChangeNotifier {
       name: cleanName,
       category: category,
       quantity: quantity,
+      emoji: emoji?.trim(),
     );
     await _repository.updateItem(
       updated,

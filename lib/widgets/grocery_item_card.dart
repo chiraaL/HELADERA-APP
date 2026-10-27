@@ -15,8 +15,8 @@ class GroceryItemCard extends StatelessWidget {
     required this.item,
     required this.onDecrement,
     required this.onIncrement,
-    required this.onEdit,
     required this.onDelete,
+    this.onTap,
     this.purchaseMode = false,
     this.selectedForPurchase = false,
     this.purchaseQuantity = 1,
@@ -27,8 +27,8 @@ class GroceryItemCard extends StatelessWidget {
   final GroceryItem item;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
-  final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback? onTap;
   final bool purchaseMode;
   final bool selectedForPurchase;
   final int purchaseQuantity;
@@ -68,7 +68,7 @@ class GroceryItemCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onEdit,
+          onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
@@ -80,8 +80,8 @@ class GroceryItemCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    _CategoryBadge(
-                      emoji: item.category.emoji,
+                    _FoodBadge(
+                      emoji: item.displayEmoji,
                       color: selected ? scheme.primary : statusColor,
                     ),
                     const SizedBox(width: 12),
@@ -140,7 +140,9 @@ class GroceryItemCard extends StatelessWidget {
                         child: Text(
                           purchaseMode
                               ? 'Unidades a comprar'
-                              : 'Unidades en stock',
+                              : item.quantity == 0
+                                  ? 'Compralo desde Faltantes'
+                                  : 'Unidades en stock',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium?.copyWith(
@@ -161,7 +163,10 @@ class GroceryItemCard extends StatelessWidget {
                               : 'Quitar una unidad de ${item.name}',
                           incrementTooltip: purchaseMode
                               ? 'Comprar una unidad más de ${item.name}'
-                              : 'Agregar una unidad de ${item.name}',
+                              : item.quantity == 0
+                                  ? 'Para reponerlo, compralo desde Faltantes'
+                                  : 'Agregar una unidad de ${item.name}',
+                          incrementEnabled: purchaseMode || item.quantity > 0,
                           onDecrement: purchaseMode
                               ? (purchaseQuantity <= 1
                                   ? (onPurchaseSelected ?? () {})
@@ -185,8 +190,8 @@ class GroceryItemCard extends StatelessWidget {
   }
 }
 
-class _CategoryBadge extends StatelessWidget {
-  const _CategoryBadge({required this.emoji, required this.color});
+class _FoodBadge extends StatelessWidget {
+  const _FoodBadge({required this.emoji, required this.color});
 
   final String emoji;
   final Color color;
@@ -194,16 +199,16 @@ class _CategoryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 48,
-      height: 48,
+      width: 52,
+      height: 52,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         emoji,
-        style: const TextStyle(fontSize: 24, height: 1),
+        style: const TextStyle(fontSize: 28, height: 1),
       ),
     );
   }

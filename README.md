@@ -8,18 +8,18 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones, **19 tests** aprobados y **APK de
+**Estado:** `flutter analyze` sin observaciones, **23 tests** aprobados y **APK de
 release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.2.1.apk`
+- Archivo: `dist\HeladeraApp-1.2.2.apk`
 - Tamaño: **51,3 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.2.1+4` (`versionCode 4`)
+- Versión: `1.2.2+5` (`versionCode 5`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `85A0F527D144A10D2785336117CB8B3787DD15C64341EE3218F0F339EAEF0105`
+- SHA-256: `9C2184342EA121ACAE06C403B78CEBC5EEAA67E5CAB315FC4756D91826324F83`
 
 La sincronización y la compra funcionan con este APK. Las notificaciones push
 quedan pendientes de desplegar las Cloud Functions.
@@ -31,10 +31,17 @@ quedan pendientes de desplegar las Cloud Functions.
 - **Perfiles familiares sin contraseña**: Lorena, Horacio y Ulises. El perfil se
   elige una vez y se puede cambiar desde la pantalla principal.
 - **Lista vertical de tarjetas de ancho completo**, agrupadas por categoría.
+- **Emoji personalizado por alimento**: elegí el ícono que se muestra en grande
+  en cada tarjeta.
 - **Control de cantidad `− 0 +`** en cada tarjeta: **0 = falta** y **más de 0 =
   en stock**. El cambio se comparte al instante con los demás celulares.
+- **Reposición desde Faltantes**: si un alimento está en 0, el `+` de la
+  pestaña Todos queda bloqueado; se repone comprándolo desde Faltantes.
+- **Toque según la pestaña**: en Todos abre la edición, en Faltantes tilda o
+  destilda el producto y en En stock no abre la edición.
 - **Pestaña Faltantes con compra asistida**:
-  - tildá los productos que compraste;
+  - tildá los productos que compraste tocando la tarjeta, el tilde o el botón
+    **Agregar a la compra**;
   - elegí cuántas unidades reponer de cada uno;
   - tocá **Comprado** para actualizar el stock.
   - Si otro integrante ya repuso un producto, la app lo omite y avisa.
@@ -122,7 +129,7 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.2.1.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.2.2.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
@@ -150,9 +157,11 @@ flutter test
 - `test/grocery_controller_test.dart`: alta, duplicados, cantidades, límites,
   filtros, compra transaccional, omisión de productos ya repuestos y cambios en
   tiempo real.
-- `test/widget_test.dart`: estado vacío, alta, lista de ancho completo, stepper,
+- `test/widget_test.dart`: estado vacío, alta, selector de emoji, lista de ancho
+  completo, toque por pestaña, bloqueo del `+` en faltantes, stepper,
   eliminación con deshacer, compra asistida, perfiles, actividad y pantalla
   angosta en tema oscuro.
+- `test/grocery_item_test.dart`: emoji personalizado y emoji por categoría.
 - `test/profile_service_test.dart`: persistencia del perfil e identificador
   estable del dispositivo.
 
@@ -221,6 +230,6 @@ todos los celulares del hogar, excepto al que originó el cambio.
 - Las notificaciones push necesitan desplegar las Cloud Functions y el plan
   **Blaze** de Firebase (tiene cuota gratuita). La sincronización de la heladera
   funciona sin Functions; solo se pierden los avisos.
-- El APK actual es `dist\HeladeraApp-1.2.1.apk`, compilado con la configuración
+- El APK actual es `dist\HeladeraApp-1.2.2.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.2.1+4`.
+- Versión actual: `1.2.2+5`.

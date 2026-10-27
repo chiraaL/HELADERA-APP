@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/food_category.dart';
+import '../models/food_emoji.dart';
 import '../models/grocery_item.dart';
 import 'quantity_stepper.dart';
 
@@ -11,11 +12,13 @@ class FoodFormResult {
     required this.name,
     required this.category,
     required this.quantity,
+    required this.emoji,
   });
 
   final String name;
   final FoodCategory category;
   final int quantity;
+  final String emoji;
 }
 
 /// Hoja inferior para agregar un alimento nuevo o editar uno existente.
@@ -56,9 +59,14 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
   late final TextEditingController _nameController;
   late FoodCategory _category;
   late int _quantity;
+  late String _emoji;
   String? _nameError;
 
   bool get _isEditing => widget.initialItem != null;
+
+  /// Un producto que ya está en 0 solo se repone desde Faltantes.
+  bool get _startedMissing =>
+      _isEditing && (widget.initialItem?.quantity ?? 0) == 0;
 
   @override
   void initState() {
@@ -67,6 +75,8 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
     _nameController = TextEditingController(text: initial?.name ?? '');
     _category = initial?.category ?? FoodCategory.lacteos;
     _quantity = initial?.quantity ?? 0;
+    final initialEmoji = initial?.emoji.trim() ?? '';
+    _emoji = initialEmoji.isEmpty ? _category.emoji : initialEmoji;
   }
 
   @override
@@ -91,6 +101,7 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
         name: name,
         category: _category,
         quantity: _quantity,
+        emoji: _emoji,
       ),
     );
   }
@@ -184,7 +195,12 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                         label: Text('${category.emoji}  ${category.label}'),
                         selected: _category == category,
                         showCheckmark: false,
-                        onSelected: (_) => setState(() => _category = category),
+                        onSelected: (_) => setState(() {
+                          if (_emoji == _category.emoji) {
+                            _emoji = category.emoji;
+                          }
+                          _category = category;
+                        }),
                         labelStyle: TextStyle(
                           fontWeight: _category == category
                               ? FontWeight.w700
@@ -201,6 +217,53 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                               ? Colors.transparent
                               : scheme.outlineVariant.withValues(alpha: 0.7),
                         ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Ícono',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Text(
+                        _emoji,
+                        style: const TextStyle(fontSize: 34, height: 1),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        'Elegí el emoji que se va a ver en grande en la tarjeta.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final emoji in FoodEmoji.choices)
+                      _EmojiOption(
+                        emoji: emoji,
+                        selected: _emoji == emoji,
+                        onTap: () => setState(() => _emoji = emoji),
                       ),
                   ],
                 ),
@@ -235,11 +298,13 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    _quantity == 0
-                                        ? 'Falta comprarlo: aparece en Faltantes'
-                                        : _quantity == 1
-                                            ? 'Tenés 1 unidad en la heladera'
-                                            : 'Tenés $_quantity unidades en la heladera',
+                                    _startedMissing
+                                        ? 'Para reponerlo, compralo desde Faltantes'
+                                        : _quantity == 0
+                                            ? 'Falta comprarlo: aparece en Faltantes'
+                                            : _quantity == 1
+                                                ? 'Tenés 1 unidad en la heladera'
+                                                : 'Tenés $_quantity unidades en la heladera',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),
@@ -252,6 +317,10 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                         const SizedBox(height: 12),
                         QuantityStepper(
                           quantity: _quantity,
+                          incrementEnabled: !_startedMissing,
+                          incrementTooltip: _startedMissing
+                              ? 'Para reponerlo, compralo desde Faltantes'
+                              : 'Agregar una unidad',
                           onDecrement: () => setState(() {
                             if (_quantity > 0) _quantity--;
                           }),
@@ -273,6 +342,57 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmojiOption extends StatelessWidget {
+  const _EmojiOption({
+    required this.emoji,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Elegir emoji $emoji',
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: 'Emoji $emoji',
+        child: Material(
+          color: selected
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected ? scheme.primary : Colors.transparent,
+                  width: 1.5,
+                ),
+              ),
+              child: Text(
+                emoji,
+                style: const TextStyle(fontSize: 22, height: 1),
+              ),
             ),
           ),
         ),

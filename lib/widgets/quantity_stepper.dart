@@ -15,6 +15,7 @@ class QuantityStepper extends StatelessWidget {
     this.dense = false,
     this.decrementTooltip = 'Quitar una unidad',
     this.incrementTooltip = 'Agregar una unidad',
+    this.incrementEnabled = true,
   });
 
   final int quantity;
@@ -23,6 +24,7 @@ class QuantityStepper extends StatelessWidget {
   final bool dense;
   final String decrementTooltip;
   final String incrementTooltip;
+  final bool incrementEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -32,54 +34,60 @@ class QuantityStepper extends StatelessWidget {
     final iconSize = dense ? 16.0 : 22.0;
     final numberWidth = dense ? 32.0 : 72.0;
 
-    return Material(
-      color: scheme.surfaceContainerHighest.withValues(
-        alpha: dense ? 0.72 : 0.5,
-      ),
-      borderRadius: BorderRadius.circular(dense ? 11 : 15),
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: height,
-        child: Row(
-          children: [
-            Expanded(
-              child: _StepButton(
-                icon: Icons.remove_rounded,
-                tooltip: decrementTooltip,
-                onPressed: quantity > 0 ? onDecrement : null,
-                iconSize: iconSize,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: Material(
+        color: scheme.surfaceContainerHighest.withValues(
+          alpha: dense ? 0.72 : 0.5,
+        ),
+        borderRadius: BorderRadius.circular(dense ? 11 : 15),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              Expanded(
+                child: _StepButton(
+                  icon: Icons.remove_rounded,
+                  tooltip: decrementTooltip,
+                  onPressed: quantity > 0 ? onDecrement : null,
+                  iconSize: iconSize,
+                ),
               ),
-            ),
-            SizedBox(
-              width: numberWidth,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 1),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '$quantity',
-                      style: TextStyle(
-                        fontSize: dense ? 14.5 : 22,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                        color: scheme.onSurface,
+              SizedBox(
+                width: numberWidth,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 1),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '$quantity',
+                        style: TextStyle(
+                          fontSize: dense ? 14.5 : 22,
+                          fontWeight: FontWeight.w800,
+                          height: 1,
+                          color: scheme.onSurface,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: _StepButton(
-                icon: Icons.add_rounded,
-                tooltip: incrementTooltip,
-                onPressed:
-                    quantity < GroceryItem.maxQuantity ? onIncrement : null,
-                iconSize: iconSize,
+              Expanded(
+                child: _StepButton(
+                  icon: Icons.add_rounded,
+                  tooltip: incrementTooltip,
+                  onPressed:
+                      incrementEnabled && quantity < GroceryItem.maxQuantity
+                          ? onIncrement
+                          : null,
+                  iconSize: iconSize,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
