@@ -9,6 +9,7 @@ import '../models/food_category.dart';
 import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
 import '../repositories/grocery_repository.dart';
+import '../services/notification_dispatcher.dart';
 import '../services/storage_service.dart';
 
 /// Estado de la aplicación: alimentos, filtro y búsqueda.
@@ -21,15 +22,18 @@ class GroceryController extends ChangeNotifier {
     required FamilyProfile actor,
     required String deviceId,
     StorageService? storage,
+    NotificationDispatcher? notifications,
   })  : _repository = repository,
         _actor = actor,
         _deviceId = deviceId,
-        _storage = storage ?? StorageService();
+        _storage = storage ?? StorageService(),
+        _notifications = notifications;
 
   final GroceryRepository _repository;
   final FamilyProfile _actor;
   final String _deviceId;
   final StorageService _storage;
+  final NotificationDispatcher? _notifications;
   final List<GroceryItem> _items = <GroceryItem>[];
   final Random _random = Random();
 
@@ -167,7 +171,8 @@ class GroceryController extends ChangeNotifier {
       return false;
     }
 
-    final updated = _items[index].copyWith(
+    final previous = _items[index];
+    final updated = previous.copyWith(
       name: cleanName,
       category: category,
       quantity: quantity,
@@ -178,6 +183,14 @@ class GroceryController extends ChangeNotifier {
       actor: _actor,
       deviceId: _deviceId,
     );
+    if (previous.quantity > 0 && updated.quantity == 0) {
+      unawaited(
+        _notifications?.notifyOutOfStock(
+          itemId: id,
+          itemName: updated.name,
+        ),
+      );
+    }
     return true;
   }
 
@@ -199,12 +212,21 @@ class GroceryController extends ChangeNotifier {
     _notify();
 
     try {
-      return await _repository.adjustQuantity(
+      final result = await _repository.adjustQuantity(
         id,
         delta,
         actor: _actor,
         deviceId: _deviceId,
       );
+      if (previous.quantity > 0 && result == 0) {
+        unawaited(
+          _notifications?.notifyOutOfStock(
+            itemId: id,
+            itemName: previous.name,
+          ),
+        );
+      }
+      return result;
     } catch (_) {
       // Si Firestore rechaza el cambio, deshacemos solamente este ajuste.
       final currentIndex = _items.indexWhere((item) => item.id == id);
@@ -221,12 +243,21 @@ class GroceryController extends ChangeNotifier {
   }
 
   /// Confirma la compra de los productos seleccionados.
-  Future<PurchaseResult> purchaseItems(Map<String, int> quantities) {
-    return _repository.purchaseItems(
+  Future<PurchaseResult> purchaseItems(Map<String, int> quantities) async {
+    final result = await _repository.purchaseItems(
       quantities: quantities,
       actor: _actor,
       deviceId: _deviceId,
     );
+    if (result.hasPurchases) {
+      unawaited(
+        _notifications?.notifyPurchase(
+          products: result.products,
+          units: result.units,
+        ),
+      );
+    }
+    return result;
   }
 
   Future<GroceryItem?> removeItem(String id) async {

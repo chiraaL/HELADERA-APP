@@ -34,6 +34,13 @@ service cloud.firestore {
     match /households/{householdId} {
       allow read: if isFamily(householdId);
 
+      // Configuración del relay de notificaciones. Se edita desde la consola
+      // de Firebase; la app solo necesita leerla.
+      match /config/{docId} {
+        allow read: if isFamily(householdId);
+        allow write: if false;
+      }
+
       match /items/{itemId} {
         allow read: if isFamily(householdId);
         allow create, update: if isFamily(householdId) && validItem();

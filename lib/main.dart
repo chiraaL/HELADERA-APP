@@ -11,6 +11,7 @@ import 'repositories/grocery_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_selection_screen.dart';
 import 'services/device_service.dart';
+import 'services/notification_dispatcher.dart';
 import 'services/notification_service.dart';
 import 'services/profile_service.dart';
 import 'theme/app_theme.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
         deviceId: deviceId,
         initialProfile: profile,
         profileService: profileService,
+        notifications: notifications,
         onProfileChanged: notifications.updateProfile,
       ),
     );
@@ -56,6 +58,7 @@ class HeladeraApp extends StatefulWidget {
     required this.deviceId,
     this.initialProfile,
     this.profileService,
+    this.notifications,
     this.onProfileChanged,
   });
 
@@ -63,6 +66,7 @@ class HeladeraApp extends StatefulWidget {
   final String deviceId;
   final FamilyProfile? initialProfile;
   final ProfileService? profileService;
+  final NotificationDispatcher? notifications;
   final Future<void> Function(FamilyProfile profile)? onProfileChanged;
 
   @override
@@ -110,6 +114,7 @@ class _HeladeraAppState extends State<HeladeraApp> {
               repository: widget.repository,
               profile: profile,
               deviceId: widget.deviceId,
+              notifications: widget.notifications,
               onChangeProfile: (selected) =>
                   unawaited(_selectProfile(selected)),
             ),

@@ -8,21 +8,23 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones, **27 tests** aprobados y **APK de
+**Estado:** `flutter analyze` sin observaciones, **28 tests** aprobados y **APK de
 release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.2.4.apk`
-- Tamaño: **51,5 MB**
+- Archivo: `dist\HeladeraApp-1.2.5.apk`
+- Tamaño: **52,6 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.2.4+7` (`versionCode 7`)
+- Versión: `1.2.5+8` (`versionCode 8`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `5144AE1622BA8E2C7E956DC9E65732A2F8C09AC457C27396EB8B0CF7A5E42110`
+- SHA-256: `38CCAF644B195D47D056E0298961025A0238480D25D373E3B1255B386FA8624E`
 
-La sincronización y la compra funcionan con este APK. Las notificaciones push
-quedan pendientes de desplegar las Cloud Functions.
+La sincronización, la compra y el cliente de notificaciones funcionan con este
+APK. Para activar los avisos falta desplegar el relay gratuito y configurarlo en
+Firestore; seguí `relay/README.md`. No hace falta activar Blaze ni pagar
+Firebase.
 
 
 ## Funcionalidades
@@ -52,9 +54,10 @@ quedan pendientes de desplegar las Cloud Functions.
   - elegí cuántas unidades reponer de cada uno;
   - tocá **Comprado** para actualizar el stock.
   - Si otro integrante ya repuso un producto, la app lo omite y avisa.
-- **Notificaciones push (opcionales)**: el código y las Cloud Functions ya están
-  preparados. Para activarlas hay que desplegar las Functions con el plan Blaze.
-  Mientras tanto, la app sincroniza y compra sin avisos.
+- **Notificaciones nativas en la bandeja de Android**: cuando un producto queda
+  en 0 o alguien confirma una compra, los demás celulares reciben un aviso de
+  **Heladera App**. Se activan con un relay gratuito en Vercel, sin plan Blaze ni
+  tarjeta. Ver [relay/README.md](relay/README.md).
 - **Actividad reciente** con quién agregó, repuso, eliminó o dejó sin stock cada
   producto.
 - **Filtros con contadores**: Todos, Faltantes y En stock, respetando el filtro
@@ -74,11 +77,48 @@ quedan pendientes de desplegar las Cloud Functions.
 4. Tocá **Comprado** y confirmá.
 5. La app repone **solo los productos tildados**, con la cantidad elegida, y
    registra la compra en la actividad reciente.
-6. Los otros celulares ven el stock actualizado. Si las Cloud Functions están
-   desplegadas, también reciben la notificación de compra.
+6. Los otros celulares ven el stock actualizado y, si el relay está configurado,
+   reciben la notificación de compra.
 
 La compra se hace con una transacción de Firestore: si otro celular ya repuso un
 producto, no se pisa ese stock y se cuenta como omitido.
+
+## Notificaciones nativas sin Blaze
+
+La app envía avisos a la bandeja de notificaciones de Android cuando:
+
+- un producto queda en **0**;
+- se confirma una **compra**.
+
+El envío usa FCM y un **relay gratuito en Vercel**. No requiere el plan Blaze ni
+método de pago. La app lee `relayUrl` y `relaySecret` desde:
+
+```text
+households/heladera-familia-lorena-horacio-ulises/config/notifications
+```
+
+Por eso, una vez instalado el APK, podés cambiar la URL o el secreto sin
+recompilar. Pasos:
+
+1. Desplegá el relay siguiendo [relay/README.md](relay/README.md).
+2. Creá el documento `config/notifications` en Firestore con `relayUrl` y
+   `relaySecret`.
+3. Desplegá las reglas (no hacen falta Functions):
+
+   ```powershell
+   firebase deploy --only firestore:rules,firestore:indexes
+   ```
+
+4. Instalá `dist\HeladeraApp-1.2.5.apk` en los tres celulares y aceptá el permiso
+   de notificaciones (Android 13+).
+5. Cerrá y volvé a abrir la app después de crear el documento de configuración.
+6. En un celular poné un producto en 0 o confirmá una compra. Los otros dos
+   deben recibir el aviso.
+
+El celular que originó el cambio no recibe su propia notificación. Si no existe
+el documento de configuración, la app sincroniza y compra normalmente, pero no
+envía avisos. No despliegues a la vez el relay y las Cloud Functions de
+`functions/`: se duplicarían las notificaciones.
 
 ## Perfiles
 
@@ -137,11 +177,11 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.2.4.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.2.5.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
-   notificaciones (Android 13+). Sin Cloud Functions no se envían push, pero el
+   notificaciones (Android 13+). Sin relay configurado no se envían push, pero el
    permiso no afecta la sincronización.
 4. Verificá que los tres tengan internet la primera vez.
 
@@ -164,7 +204,8 @@ flutter test
 
 - `test/grocery_controller_test.dart`: alta, duplicados, cantidades, límites,
   filtros por pestaña y categoría, persistencia del filtro, compra
-  transaccional, omisión de productos ya repuestos y cambios en tiempo real.
+  transaccional, omisión de productos ya repuestos, cambios en tiempo real y
+  avisos de falta de stock/compra con un dispatcher falso.
 - `test/widget_test.dart`: estado vacío, alta, selector de emoji, lista de ancho
   completo, toque por pestaña, bloqueo del `+` en faltantes, stepper,
   eliminación con deshacer, compra asistida, filtro por categoría en las 3
@@ -179,7 +220,7 @@ flutter test
 
 ```text
 lib/
-├── config/app_config.dart              # ID fijo del hogar
+├── config/app_config.dart              # ID fijo del hogar y relay
 ├── controllers/grocery_controller.dart # Estado, filtros, compra y perfiles
 ├── models/
 │   ├── activity_event.dart             # Actividad reciente
@@ -196,15 +237,18 @@ lib/
 │   └── profile_selection_screen.dart   # Selector y cambio de perfil
 ├── services/
 │   ├── device_service.dart             # ID estable por celular
-│   ├── notification_service.dart       # FCM + notificaciones locales
+│   ├── notification_dispatcher.dart    # Contrato de avisos
+│   ├── notification_service.dart       # FCM, relay y avisos locales
 │   ├── profile_service.dart            # Perfil guardado localmente
 │   └── storage_service.dart            # Filtros locales
 ├── theme/                              # Material 3 claro/oscuro
 └── widgets/                            # Tarjetas, barra de compra, actividad
-functions/                              # Cloud Functions de notificaciones
+functions/                              # Cloud Functions (alternativa con Blaze)
+relay/                                  # Relay gratuito para FCM (Vercel)
 firestore.rules                         # Reglas de Firestore
 firebase.json                           # Configuración de Firebase CLI
 FIREBASE_SETUP.md                       # Guía de configuración
+relay/README.md                         # Guía del relay de notificaciones
 ```
 
 ## Datos en Firestore
@@ -220,10 +264,14 @@ households/{householdId}/activity/{eventId}
 
 households/{householdId}/devices/{deviceId}
   token, profileId, profileName, platform, updatedAt
+
+households/{householdId}/config/notifications
+  relayUrl, relaySecret
 ```
 
-Las Cloud Functions leen los tokens de `devices` y envían las notificaciones a
-todos los celulares del hogar, excepto al que originó el cambio.
+El relay (o las Cloud Functions, si se usan en su lugar) lee los tokens de
+`devices` y envía las notificaciones a todos los celulares del hogar, excepto al
+que originó el cambio.
 
 ## Seguridad y alcance
 
@@ -232,14 +280,21 @@ todos los celulares del hogar, excepto al que originó el cambio.
   iniciada. Si cambiás `HOUSEHOLD_ID` con `--dart-define`, actualizá también las
   reglas.
 - `google-services.json` y `.firebaserc` están excluidos de Git.
+- La service account del relay vive solo en las variables de Vercel. No se
+  incluye en el APK ni en el repositorio.
+- `relaySecret` es un secreto compartido del hogar; si se filtra, cambialo en
+  Vercel y en Firestore.
 - Es una app familiar para instalar por fuera de Play Store. Para publicarla
   necesitarías cuentas reales, reglas por usuario y una política de privacidad.
 
 ## Notas
 
-- Las notificaciones push necesitan desplegar las Cloud Functions y el plan
-  **Blaze** de Firebase (tiene cuota gratuita). La sincronización de la heladera
-  funciona sin Functions; solo se pierden los avisos.
-- El APK actual es `dist\HeladeraApp-1.2.4.apk`, compilado con la configuración
+- Las notificaciones nativas se activan con el relay gratuito de Vercel
+  ([relay/README.md](relay/README.md)) y **no requieren Blaze**. La
+  sincronización y la compra funcionan aunque el relay no esté configurado; solo
+  se pierden los avisos.
+- Las Cloud Functions de `functions/` quedan como alternativa, pero requieren
+  Blaze. No uses relay y Functions a la vez.
+- El APK actual es `dist\HeladeraApp-1.2.5.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.2.4+7`.
+- Versión actual: `1.2.5+8`.

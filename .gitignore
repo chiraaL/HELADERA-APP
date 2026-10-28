@@ -50,6 +50,14 @@ functions/node_modules/
 functions/.firebase/
 *.serviceAccount.json
 
+# Relay de notificaciones
+relay/node_modules/
+relay/.vercel/
+relay/.env
+relay/.env.*
+!relay/.env.example
+relay/*serviceAccount*.json
+
 # Kotlin / Android local
 android/.kotlin/
 android/.gradle/

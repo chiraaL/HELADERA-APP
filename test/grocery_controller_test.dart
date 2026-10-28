@@ -8,6 +8,7 @@ import 'package:heladera_app/models/food_category.dart';
 import 'package:heladera_app/models/grocery_item.dart';
 import 'package:heladera_app/models/item_filter.dart';
 import 'package:heladera_app/repositories/in_memory_grocery_repository.dart';
+import 'package:heladera_app/services/notification_dispatcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _flushStreams() => pumpEventQueue();
@@ -22,11 +23,13 @@ void main() {
   GroceryController createController(
     InMemoryGroceryRepository repository, {
     FamilyProfile actor = FamilyProfile.lorena,
+    NotificationDispatcher? notifications,
   }) {
     return GroceryController(
       repository: repository,
       actor: actor,
       deviceId: 'device-test',
+      notifications: notifications,
     );
   }
 
@@ -280,6 +283,54 @@ void main() {
     expect(controller.countFor(ItemFilter.all), 3);
   });
 
+  test('avisa falta de stock y compra a los demás celulares', () async {
+    final repository = InMemoryGroceryRepository();
+    final notifications = _FakeNotificationDispatcher();
+    final controller = createController(
+      repository,
+      notifications: notifications,
+    );
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    final added = await controller.addItem(
+      name: 'Leche',
+      category: FoodCategory.lacteos,
+      quantity: 1,
+    );
+    await _flushStreams();
+    expect(added, isNotNull);
+
+    await controller.changeQuantity(added!.id, -1);
+    await _flushStreams();
+    expect(notifications.outOfStockCalls, 1);
+    expect(notifications.lastItemId, added.id);
+    expect(notifications.lastItemName, 'Leche');
+
+    await controller.purchaseItems(<String, int>{added.id: 2});
+    await _flushStreams();
+    expect(notifications.purchaseCalls, 1);
+    expect(notifications.lastProducts, 1);
+    expect(notifications.lastUnits, 2);
+
+    await controller.changeQuantity(added.id, 1);
+    await _flushStreams();
+    expect(notifications.outOfStockCalls, 1);
+
+    final updated = await controller.updateItem(
+      added.id,
+      name: 'Leche',
+      category: FoodCategory.lacteos,
+      quantity: 0,
+    );
+    await _flushStreams();
+    expect(updated, isTrue);
+    expect(notifications.outOfStockCalls, 2);
+  });
+
   test('persiste el filtro seleccionado en este celular', () async {
     final repository = InMemoryGroceryRepository();
     final controller = createController(repository);
@@ -440,5 +491,34 @@ class _DelayedGroceryRepository extends InMemoryGroceryRepository {
       actor: actor,
       deviceId: deviceId,
     );
+  }
+}
+
+class _FakeNotificationDispatcher implements NotificationDispatcher {
+  int outOfStockCalls = 0;
+  int purchaseCalls = 0;
+  String? lastItemId;
+  String? lastItemName;
+  int? lastProducts;
+  int? lastUnits;
+
+  @override
+  Future<void> notifyOutOfStock({
+    required String itemId,
+    required String itemName,
+  }) async {
+    outOfStockCalls++;
+    lastItemId = itemId;
+    lastItemName = itemName;
+  }
+
+  @override
+  Future<void> notifyPurchase({
+    required int products,
+    required int units,
+  }) async {
+    purchaseCalls++;
+    lastProducts = products;
+    lastUnits = units;
   }
 }

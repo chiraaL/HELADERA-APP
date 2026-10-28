@@ -12,4 +12,19 @@ abstract final class AppConfig {
     'HOUSEHOLD_ID',
     defaultValue: 'heladera-familia-lorena-horacio-ulises',
   );
+
+  /// Endpoint del relay que envía las notificaciones FCM.
+  ///
+  /// Se puede compilar con `--dart-define=NOTIFY_RELAY_URL=...` o configurar
+  /// desde Firestore en `households/{householdId}/config/notifications`.
+  static const String notifyRelayUrl = String.fromEnvironment(
+    'NOTIFY_RELAY_URL',
+    defaultValue: '',
+  );
+
+  /// Secreto compartido con el relay. No es una credencial de Firebase.
+  static const String notifyRelaySecret = String.fromEnvironment(
+    'NOTIFY_RELAY_SECRET',
+    defaultValue: '',
+  );
 }

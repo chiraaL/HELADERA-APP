@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,18 +7,20 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 import '../models/family_profile.dart';
+import 'notification_dispatcher.dart';
 
 const String _channelId = 'heladera_alertas';
 const String _channelName = 'Alertas de la heladera';
 const String _channelDescription =
     'Avisos cuando un producto se queda sin stock o cuando alguien compra.';
 
-/// Registra el token FCM del celular y muestra las notificaciones en primer
-/// plano.
-class NotificationService {
+/// Registra el token FCM del celular, muestra las notificaciones en primer
+/// plano y avisa a los demás celulares mediante el relay gratuito.
+class NotificationService implements NotificationDispatcher {
   NotificationService._();
 
   static final NotificationService instance = NotificationService._();
@@ -27,6 +30,9 @@ class NotificationService {
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
 
   bool _initialized = false;
+  bool _relayConfigLoaded = false;
+  String _relayUrl = AppConfig.notifyRelayUrl;
+  String _relaySecret = AppConfig.notifyRelaySecret;
   String? _deviceId;
   FamilyProfile? _profile;
   StreamSubscription<String>? _tokenSubscription;
@@ -44,6 +50,7 @@ class NotificationService {
     }
     _initialized = true;
 
+    unawaited(_loadRelayConfig());
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
     await _initializeLocalNotifications();
@@ -57,6 +64,106 @@ class NotificationService {
   Future<void> updateProfile(FamilyProfile profile) async {
     _profile = profile;
     await _saveDevice();
+  }
+
+  @override
+  Future<void> notifyOutOfStock({
+    required String itemId,
+    required String itemName,
+  }) {
+    final actorName = _profile?.name ?? 'Alguien';
+    return _sendRelay(
+      title: '$itemName se terminó',
+      body: '$actorName dejó sin stock $itemName.',
+      data: <String, String>{
+        'type': 'out_of_stock',
+        'itemId': itemId,
+        'itemName': itemName,
+      },
+    );
+  }
+
+  @override
+  Future<void> notifyPurchase({
+    required int products,
+    required int units,
+  }) {
+    final actorName = _profile?.name ?? 'Alguien';
+    final productLabel = products == 1 ? 'producto' : 'productos';
+    final unitLabel = units == 1 ? 'unidad' : 'unidades';
+    return _sendRelay(
+      title: 'Compra registrada',
+      body: '$actorName compró $products $productLabel ($units $unitLabel).',
+      data: <String, String>{
+        'type': 'purchase',
+        'productCount': '$products',
+        'unitCount': '$units',
+      },
+    );
+  }
+
+  Future<void> _loadRelayConfig() async {
+    if (_relayConfigLoaded) return;
+
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('households')
+          .doc(AppConfig.householdId)
+          .collection('config')
+          .doc('notifications')
+          .get()
+          .timeout(const Duration(seconds: 5));
+      final data = snapshot.data();
+      final url = data?['relayUrl'];
+      final secret = data?['relaySecret'];
+      if (url is String && url.trim().isNotEmpty) {
+        _relayUrl = url.trim();
+      }
+      if (secret is String && secret.trim().isNotEmpty) {
+        _relaySecret = secret.trim();
+      }
+      _relayConfigLoaded = true;
+    } catch (error) {
+      debugPrint('No se pudo cargar la configuración del relay: $error');
+    }
+  }
+
+  Future<void> _sendRelay({
+    required String title,
+    required String body,
+    required Map<String, String> data,
+  }) async {
+    if (_relayUrl.isEmpty || _relaySecret.isEmpty) {
+      await _loadRelayConfig();
+    }
+    if (_relayUrl.isEmpty || _relaySecret.isEmpty) return;
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse(_relayUrl),
+            headers: <String, String>{
+              'Content-Type': 'application/json; charset=utf-8',
+              'X-Heladera-Secret': _relaySecret,
+            },
+            body: jsonEncode(<String, dynamic>{
+              'excludeDeviceId': _deviceId,
+              'title': title,
+              'body': body,
+              'data': data,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        debugPrint(
+          'El relay de notificaciones respondió ${response.statusCode}: '
+          '${response.body}',
+        );
+      }
+    } catch (error) {
+      debugPrint('No se pudo enviar la notificación al relay: $error');
+    }
   }
 
   Future<void> _initializeLocalNotifications() async {

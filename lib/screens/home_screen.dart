@@ -8,6 +8,7 @@ import '../models/food_category.dart';
 import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
 import '../repositories/grocery_repository.dart';
+import '../services/notification_dispatcher.dart';
 import '../widgets/activity_sheet.dart';
 import '../widgets/category_filter_bar.dart';
 import '../widgets/category_filter_sheet.dart';
@@ -25,12 +26,14 @@ class HomeScreen extends StatefulWidget {
     required this.profile,
     required this.deviceId,
     required this.onChangeProfile,
+    this.notifications,
   });
 
   final GroceryRepository repository;
   final FamilyProfile profile;
   final String deviceId;
   final ValueChanged<FamilyProfile> onChangeProfile;
+  final NotificationDispatcher? notifications;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -52,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
       repository: widget.repository,
       actor: widget.profile,
       deviceId: widget.deviceId,
+      notifications: widget.notifications,
     );
     _controller.addListener(_prunePurchaseSelection);
     unawaited(_controller.load());

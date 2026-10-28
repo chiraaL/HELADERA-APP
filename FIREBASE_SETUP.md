@@ -9,7 +9,7 @@ vez**.
 1. Crear el proyecto en Firebase.
 2. Registrar la app Android y descargar `google-services.json`.
 3. Habilitar Authentication anónima y Firestore.
-4. Desplegar reglas y Cloud Functions.
+4. Desplegar las reglas y elegir relay gratuito o Cloud Functions.
 5. Compilar el APK y probar con los tres celulares.
 
 ---
@@ -123,31 +123,40 @@ También podés vincularlo con la CLI:
 firebase use --add
 ```
 
-## 7. Instalar dependencias y desplegar
+## 7. Desplegar reglas y elegir el envío de notificaciones
+
+La sincronización y la compra necesitan únicamente las reglas de Firestore:
+
+```powershell
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+Para las notificaciones nativas hay dos caminos. Elegí **uno solo**:
+
+### Opción recomendada: relay gratuito en Vercel (sin Blaze)
+
+No requiere tarjeta ni plan Blaze. La app llama al relay y el relay usa FCM.
+
+1. Seguí los pasos de [relay/README.md](relay/README.md) para crear la service
+   account, desplegar el relay y configurar las variables en Vercel.
+2. En Firestore creá el documento
+   `households/heladera-familia-lorena-horacio-ulises/config/notifications` con
+   `relayUrl` y `relaySecret`.
+3. Cerrá y volvé a abrir la app en cada celular.
+4. No despliegues las Cloud Functions: se duplicarían los avisos.
+
+### Opción Cloud Functions (requiere Blaze)
 
 ```powershell
 cd functions
 npm install
 cd ..
-```
-
-Desplegá reglas y funciones:
-
-```powershell
 firebase deploy --only firestore:rules,firestore:indexes,functions
 ```
 
 > Las Cloud Functions requieren el plan **Blaze**. Tiene una cuota gratuita y
-> para este uso familiar el costo debería ser cero o muy bajo.
->
-> Si no querés activar Blaze, podés desplegar solo las reglas:
->
-> ```powershell
-> firebase deploy --only firestore:rules,firestore:indexes
-> ```
->
-> En ese caso la heladera se sincroniza igual, pero no se envían notificaciones
-> push.
+> para este uso familiar el costo debería ser cero o muy bajo. Si no querés
+> activar Blaze, usá el relay gratuito de la opción anterior.
 
 ## 8. Compilar el APK
 
@@ -166,7 +175,7 @@ build/app/outputs/flutter-apk/app-release.apk
 Copialo a `dist/` si querés conservar una copia con nombre y versión:
 
 ```powershell
-Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.2.4.apk
+Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.2.5.apk
 ```
 
 ## 9. Probar con los tres celulares
@@ -177,12 +186,16 @@ Instalá el mismo APK en los tres teléfonos. En cada uno:
 2. Elegí el perfil de esa persona.
 3. Aceptá el permiso de notificaciones (Android 13 o superior).
 
+Para que las notificaciones funcionen, el relay o las Cloud Functions deben
+estar configurados. Sin eso, la sincronización y la compra funcionan igual, pero
+no hay avisos.
+
 Pruebas recomendadas:
 
 - **Sincronización:** en el celular A agregá `Leche` con cantidad 1. En el
   celular B debería aparecer en pocos segundos.
 - **Sin stock:** en el celular B bajá `Leche` a 0. El celular A debería recibir
-  una notificación.
+  una notificación en la bandeja de Android.
 - **Compra:** en el celular A entrá a **Faltantes**, tildá `Leche`, elegí 2
   unidades y tocá **Comprado**. El celular B debería recibir la notificación y
   ver el stock en 2.
@@ -210,30 +223,34 @@ Firebase, registrá la app con el paquete exacto
 
 ### No llegan las notificaciones
 
-1. Verificá que las Functions estén desplegadas:
+1. Si usás el relay, verificá en Firestore que
+   `households/heladera-familia-lorena-horacio-ulises/config/notifications`
+   tenga `relayUrl` y `relaySecret`, y que el secreto coincida con
+   `RELAY_SECRET` en Vercel.
+2. Revisá los logs del relay en el panel de Vercel o con `vercel logs`.
+3. Si usás Cloud Functions, verificá que estén desplegadas y revisá sus logs:
 
    ```powershell
    firebase functions:list
-   ```
-
-2. Revisá los logs:
-
-   ```powershell
    firebase functions:log
    ```
 
-3. En Firestore, abrí `households/heladera-familia-lorena-horacio-ulises/devices`
+4. En Firestore, abrí `households/heladera-familia-lorena-horacio-ulises/devices`
    y comprobá que cada celular tenga un documento con `token`.
-4. En Android 13+, revisá **Ajustes > Apps > Heladera App > Notificaciones**.
-5. Desactivá la optimización de batería para la app si el fabricante demora los
+5. En Android 13+, revisá **Ajustes > Apps > Heladera App > Notificaciones**.
+6. Desactivá la optimización de batería para la app si el fabricante demora los
    avisos.
-6. Recordá que el celular que originó el cambio no recibe su propia
+7. Recordá que el celular que originó el cambio no recibe su propia
    notificación: es intencional.
+8. No tengas desplegados a la vez el relay y las Cloud Functions: los avisos se
+   duplican.
 
 ### Error al desplegar Functions por el plan
 
-Activá Blaze en la consola de Firebase o desplegá solo las reglas de Firestore.
-La sincronización funciona sin Functions.
+No hace falta activar Blaze: usá el relay gratuito de
+[relay/README.md](relay/README.md). También podés desplegar solo las reglas de
+Firestore; la sincronización y la compra funcionan sin Functions, pero no se
+envían avisos hasta configurar el relay.
 
 ### La región de las Functions no coincide
 
@@ -270,5 +287,9 @@ reglas. Si no, la app no podrá leer ni escribir los datos.
   usuario.
 - `google-services.json`, `.firebaserc` y las claves de servicio están excluidos
   de Git.
-- Las Cloud Functions usan el Admin SDK y omiten las reglas de Firestore, por eso
-  pueden leer los tokens de los dispositivos.
+- La service account del relay solo vive en las variables de Vercel. No la subas
+  al repositorio ni la incluyas en el APK.
+- `relaySecret` es un secreto compartido del hogar. Si se filtra, cambialo en
+  Vercel y en Firestore.
+- Las Cloud Functions y el relay usan el Admin SDK y omiten las reglas de
+  Firestore, por eso pueden leer los tokens de los dispositivos.
