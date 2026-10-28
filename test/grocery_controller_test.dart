@@ -222,6 +222,64 @@ void main() {
     );
   });
 
+  test('filtra por categoría en todas las pestañas y persiste la selección',
+      () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    await controller.addItem(
+      name: 'Leche',
+      category: FoodCategory.lacteos,
+      quantity: 1,
+    );
+    await controller.addItem(
+      name: 'Detergente',
+      category: FoodCategory.limpieza,
+    );
+    await controller.addItem(
+      name: 'Carne',
+      category: FoodCategory.carnes,
+      quantity: 1,
+    );
+    await _flushStreams();
+
+    await controller.setCategoryFilter(<FoodCategory>{FoodCategory.limpieza});
+    expect(controller.hasCategoryFilter, isTrue);
+    expect(controller.countFor(ItemFilter.all), 1);
+    expect(controller.countFor(ItemFilter.missing), 1);
+    expect(controller.countFor(ItemFilter.inStock), 0);
+    expect(
+      controller.visibleItems.map((item) => item.name).toList(),
+      <String>['Detergente'],
+    );
+
+    await controller.setFilter(ItemFilter.inStock);
+    expect(controller.visibleItems, isEmpty);
+
+    await controller.setFilter(ItemFilter.missing);
+    expect(
+      controller.visibleItems.map((item) => item.name).toList(),
+      <String>['Detergente'],
+    );
+
+    final secondController = createController(repository);
+    addTearDown(secondController.dispose);
+    await secondController.load();
+    expect(
+      secondController.categoryFilter,
+      <FoodCategory>{FoodCategory.limpieza},
+    );
+
+    await controller.clearCategoryFilter();
+    expect(controller.hasCategoryFilter, isFalse);
+    expect(controller.countFor(ItemFilter.all), 3);
+  });
+
   test('persiste el filtro seleccionado en este celular', () async {
     final repository = InMemoryGroceryRepository();
     final controller = createController(repository);

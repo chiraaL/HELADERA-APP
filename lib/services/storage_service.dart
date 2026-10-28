@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/food_category.dart';
 import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
 
@@ -13,6 +14,7 @@ import '../models/item_filter.dart';
 class StorageService {
   static const String _itemsKey = 'heladera.items.v1';
   static const String _filterKey = 'heladera.filter.v1';
+  static const String _categoryFilterKey = 'heladera.category_filter.v1';
 
   Future<List<GroceryItem>> loadItems() async {
     try {
@@ -57,5 +59,31 @@ class StorageService {
   Future<void> saveFilter(ItemFilter filter) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_filterKey, filter.name);
+  }
+
+  Future<Set<FoodCategory>> loadCategoryFilter() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_categoryFilterKey);
+      if (raw == null || raw.trim().isEmpty) return <FoodCategory>{};
+
+      final categories = <FoodCategory>{};
+      for (final name in raw.split(',')) {
+        final category = FoodCategory.tryParse(name.trim());
+        if (category != null) categories.add(category);
+      }
+      return categories;
+    } catch (error) {
+      debugPrint('No se pudo leer el filtro de categorías: $error');
+      return <FoodCategory>{};
+    }
+  }
+
+  Future<void> saveCategoryFilter(Set<FoodCategory> categories) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _categoryFilterKey,
+      categories.map((category) => category.name).join(','),
+    );
   }
 }

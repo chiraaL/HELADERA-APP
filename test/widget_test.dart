@@ -129,6 +129,69 @@ void main() {
     expect(find.text('Editar alimento'), findsNothing);
   });
 
+  testWidgets(
+      'filtra por categoría en las 3 pestañas y el aviso quita el filtro',
+      (tester) async {
+    const items = <GroceryItem>[
+      GroceryItem(
+        id: 'leche',
+        name: 'Leche',
+        category: FoodCategory.lacteos,
+      ),
+      GroceryItem(
+        id: 'detergente',
+        name: 'Detergente',
+        category: FoodCategory.limpieza,
+        quantity: 1,
+      ),
+      GroceryItem(
+        id: 'carne',
+        name: 'Carne',
+        category: FoodCategory.carnes,
+        quantity: 1,
+      ),
+    ];
+    await _pumpApp(tester, items: items);
+
+    expect(find.text('Leche'), findsOneWidget);
+    expect(find.text('Detergente'), findsOneWidget);
+    expect(find.text('Carne'), findsOneWidget);
+
+    await tester.tap(find.text('Filtrar por categoría'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('🧴 Limpieza'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aplicar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detergente'), findsOneWidget);
+    expect(find.text('Leche'), findsNothing);
+    expect(find.text('Carne'), findsNothing);
+    expect(find.textContaining('Filtro:'), findsOneWidget);
+
+    await tester.tap(find.text('Faltantes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin productos con ese filtro'), findsOneWidget);
+    expect(find.text('Detergente'), findsNothing);
+
+    await tester.tap(find.text('En stock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detergente'), findsOneWidget);
+    expect(find.text('Leche'), findsNothing);
+    expect(find.text('Carne'), findsNothing);
+
+    await tester.tap(find.textContaining('Filtro:'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filtrar por categoría'), findsOneWidget);
+    expect(find.text('Detergente'), findsOneWidget);
+    expect(find.text('Carne'), findsOneWidget);
+    expect(find.text('Leche'), findsNothing);
+
+    await tester.tap(find.text('Todos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leche'), findsOneWidget);
+  });
+
   testWidgets('muestra tarjetas de ancho completo y bloquea el + cuando falta',
       (tester) async {
     final repository = await _pumpApp(tester, items: _seed);

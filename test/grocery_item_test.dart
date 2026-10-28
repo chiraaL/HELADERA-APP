@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heladera_app/models/food_category.dart';
+import 'package:heladera_app/models/food_emoji.dart';
 import 'package:heladera_app/models/grocery_item.dart';
 
 void main() {
@@ -25,5 +26,19 @@ void main() {
     );
 
     expect(item.displayEmoji, '🥛');
+  });
+
+  test('incluye emojis de limpieza y usa 🧴 como emoji de la categoría', () {
+    const item = GroceryItem(
+      id: 'lavandina',
+      name: 'Lavandina',
+      category: FoodCategory.limpieza,
+    );
+
+    expect(item.displayEmoji, '🧴');
+    expect(
+      FoodEmoji.choices,
+      containsAll(<String>['🧴', '🧼', '🧽', '🪣', '🧹', '🫧']),
+    );
   });
 }

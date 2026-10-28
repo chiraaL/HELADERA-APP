@@ -35,13 +35,21 @@ class GroceryController extends ChangeNotifier {
 
   StreamSubscription<List<GroceryItem>>? _itemsSubscription;
   ItemFilter _filter = ItemFilter.all;
+  Set<FoodCategory> _categoryFilter = <FoodCategory>{};
   String _query = '';
   bool _isLoading = true;
   bool _disposed = false;
 
   bool get isLoading => _isLoading;
   ItemFilter get filter => _filter;
+  Set<FoodCategory> get categoryFilter =>
+      Set<FoodCategory>.unmodifiable(_categoryFilter);
+  bool get hasCategoryFilter => _categoryFilter.isNotEmpty;
   String get query => _query;
+
+  bool includesCategory(FoodCategory category) {
+    return _categoryFilter.isEmpty || _categoryFilter.contains(category);
+  }
 
   List<GroceryItem> get items => List<GroceryItem>.unmodifiable(_items);
 
@@ -51,7 +59,7 @@ class GroceryController extends ChangeNotifier {
   int get missingCount => _items.where((item) => !item.inStock).length;
   int get inStockCount => _items.where((item) => item.inStock).length;
 
-  /// Items que cumplen el filtro y la búsqueda actuales.
+  /// Items que cumplen el filtro de pestaña, categorías y búsqueda actuales.
   ///
   /// Se ordenan por categoría, luego faltantes primero y por nombre.
   List<GroceryItem> get visibleItems {
@@ -62,20 +70,24 @@ class GroceryController extends ChangeNotifier {
         ItemFilter.missing => !item.inStock,
         ItemFilter.inStock => item.inStock,
       };
+      final matchesCategory = includesCategory(item.category);
       final matchesQuery = normalizedQuery.isEmpty ||
           item.name.toLowerCase().contains(normalizedQuery) ||
           item.category.label.toLowerCase().contains(normalizedQuery);
-      return matchesFilter && matchesQuery;
+      return matchesFilter && matchesCategory && matchesQuery;
     }).toList()
       ..sort(_compareItems);
     return List<GroceryItem>.unmodifiable(filtered);
   }
 
+  /// Cantidad de productos de cada pestaña, respetando el filtro de categorías.
   int countFor(ItemFilter filter) {
+    final categoryItems =
+        _items.where((item) => includesCategory(item.category));
     return switch (filter) {
-      ItemFilter.all => totalCount,
-      ItemFilter.missing => missingCount,
-      ItemFilter.inStock => inStockCount,
+      ItemFilter.all => categoryItems.length,
+      ItemFilter.missing => categoryItems.where((item) => !item.inStock).length,
+      ItemFilter.inStock => categoryItems.where((item) => item.inStock).length,
     };
   }
 
@@ -86,8 +98,11 @@ class GroceryController extends ChangeNotifier {
   Future<void> load() async {
     try {
       _filter = await _storage.loadFilter();
+      _categoryFilter = _normalizeCategoryFilter(
+        await _storage.loadCategoryFilter(),
+      );
     } catch (error) {
-      debugPrint('Error al cargar el filtro: $error');
+      debugPrint('Error al cargar los filtros: $error');
     }
 
     final firstSnapshot = Completer<void>();
@@ -246,6 +261,23 @@ class GroceryController extends ChangeNotifier {
     }
   }
 
+  Future<void> setCategoryFilter(Set<FoodCategory> categories) async {
+    final normalized = _normalizeCategoryFilter(categories);
+    if (setEquals(_categoryFilter, normalized)) return;
+
+    _categoryFilter = normalized;
+    _notify();
+    try {
+      await _storage.saveCategoryFilter(_categoryFilter);
+    } catch (error) {
+      debugPrint('No se pudo guardar el filtro de categorías: $error');
+    }
+  }
+
+  Future<void> clearCategoryFilter() {
+    return setCategoryFilter(<FoodCategory>{});
+  }
+
   void setQuery(String query) {
     final normalized = query.trim();
     if (_query == normalized) return;
@@ -258,6 +290,16 @@ class GroceryController extends ChangeNotifier {
     _disposed = true;
     unawaited(_itemsSubscription?.cancel());
     super.dispose();
+  }
+
+  Set<FoodCategory> _normalizeCategoryFilter(
+    Iterable<FoodCategory> categories,
+  ) {
+    final selected = Set<FoodCategory>.of(categories);
+    if (selected.length == FoodCategory.values.length) {
+      return <FoodCategory>{};
+    }
+    return selected;
   }
 
   bool _hasName(String name, {String? exceptId}) {

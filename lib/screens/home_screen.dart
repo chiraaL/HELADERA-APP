@@ -9,6 +9,8 @@ import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
 import '../repositories/grocery_repository.dart';
 import '../widgets/activity_sheet.dart';
+import '../widgets/category_filter_bar.dart';
+import '../widgets/category_filter_sheet.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/filter_selector.dart';
 import '../widgets/food_form_sheet.dart';
@@ -75,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: _controller,
       builder: (context, _) {
         final showPurchaseBar = _controller.filter == ItemFilter.missing &&
-            _controller.missingCount > 0;
+            _controller.countFor(ItemFilter.missing) > 0;
 
         return Scaffold(
           appBar: _buildAppBar(context),
@@ -98,6 +100,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     onSelected: (filter) =>
                         unawaited(_controller.setFilter(filter)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: CategoryFilterBar(
+                    selected: _controller.categoryFilter,
+                    onOpen: () => unawaited(_openCategoryFilter()),
+                    onClear: () => unawaited(_controller.clearCategoryFilter()),
                   ),
                 ),
                 Expanded(child: _buildContent(context)),
@@ -157,8 +167,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBrand(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final missing = _controller.missingCount;
-    final inStock = _controller.inStockCount;
+    final missing = _controller.countFor(ItemFilter.missing);
+    final inStock = _controller.countFor(ItemFilter.inStock);
     final summary = _controller.isLoading
         ? 'Conectando con la heladera…'
         : '${missing == 1 ? '1 faltante' : '$missing faltantes'}'
@@ -243,6 +253,16 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _isSearching = false);
   }
 
+  Future<void> _openCategoryFilter() async {
+    _searchFocusNode.unfocus();
+    final selected = await CategoryFilterSheet.show(
+      context,
+      selected: _controller.categoryFilter,
+    );
+    if (selected == null || !mounted) return;
+    await _controller.setCategoryFilter(selected);
+  }
+
   // ---------------------------------------------------------------- Lista
 
   Widget _buildContent(BuildContext context) {
@@ -273,6 +293,20 @@ class _HomeScreenState extends State<HomeScreen> {
             'Agregá los alimentos que tenés. El stock se comparte entre los 3 celulares.',
         actionLabel: 'Agregar alimento',
         onAction: _openAddSheet,
+      );
+    }
+
+    if (_controller.hasCategoryFilter) {
+      final labels = _controller.categoryFilter
+          .map((category) => '${category.emoji} ${category.label}')
+          .join(', ');
+      return EmptyState(
+        icon: Icons.filter_alt_off_rounded,
+        title: 'Sin productos con ese filtro',
+        message: 'No hay productos de $labels en esta pestaña.',
+        actionLabel: 'Quitar filtro',
+        actionIcon: Icons.filter_alt_off_rounded,
+        onAction: () => unawaited(_controller.clearCategoryFilter()),
       );
     }
 
@@ -376,7 +410,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _prunePurchaseSelection() {
     final missingIds = _controller.items
-        .where((item) => !item.inStock)
+        .where((item) =>
+            !item.inStock && _controller.includesCategory(item.category))
         .map((item) => item.id)
         .toSet();
     _purchaseSelection.removeWhere((id, _) => !missingIds.contains(id));

@@ -8,18 +8,18 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones, **24 tests** aprobados y **APK de
+**Estado:** `flutter analyze` sin observaciones, **27 tests** aprobados y **APK de
 release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.2.3.apk`
-- Tamaño: **51,3 MB**
+- Archivo: `dist\HeladeraApp-1.2.4.apk`
+- Tamaño: **51,5 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.2.3+6` (`versionCode 6`)
+- Versión: `1.2.4+7` (`versionCode 7`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `4020AAFC25572DCDB551D463B636F86463F10C938A6EFBDCDD77C98E623F32DC`
+- SHA-256: `5144AE1622BA8E2C7E956DC9E65732A2F8C09AC457C27396EB8B0CF7A5E42110`
 
 La sincronización y la compra funcionan con este APK. Las notificaciones push
 quedan pendientes de desplegar las Cloud Functions.
@@ -32,7 +32,13 @@ quedan pendientes de desplegar las Cloud Functions.
   elige una vez y se puede cambiar desde la pantalla principal.
 - **Lista vertical de tarjetas de ancho completo**, agrupadas por categoría.
 - **Emoji personalizado por alimento**: elegí el ícono que se muestra en grande
-  en cada tarjeta.
+  en cada tarjeta. La paleta incluye emojis de limpieza como `🧴` shampoo o
+  detergente, `🧼` jabón, `🧽` esponja, `🪣` balde, `🧹` escoba y `🫧` lavandina.
+- **Categoría Limpieza** con `🧴` por defecto, ubicada antes de Otros.
+- **Filtro por categoría**: elegí una o más categorías (Lácteos, Limpieza,
+  Carnes, etc.) y el filtro se aplica a **Todos**, **Faltantes** y **En stock**.
+  El aviso superior muestra las categorías activas y, al tocarlo, quita el
+  filtro. El filtro se guarda localmente en cada celular.
 - **Control de cantidad `− 0 +`** en cada tarjeta: **0 = falta** y **más de 0 =
   en stock**. El número cambia al instante y la confirmación con Firestore se
   hace en segundo plano.
@@ -51,10 +57,11 @@ quedan pendientes de desplegar las Cloud Functions.
   Mientras tanto, la app sincroniza y compra sin avisos.
 - **Actividad reciente** con quién agregó, repuso, eliminó o dejó sin stock cada
   producto.
-- **Filtros con contadores**: Todos, Faltantes y En stock.
+- **Filtros con contadores**: Todos, Faltantes y En stock, respetando el filtro
+  de categoría activo.
 - **Búsqueda** por nombre o categoría.
-- **Persistencia local** del filtro y del perfil con `shared_preferences`; los
-  alimentos viven en Firestore.
+- **Persistencia local** de los filtros (pestaña y categorías) y del perfil con
+  `shared_preferences`; los alimentos viven en Firestore.
 - **Material 3** con tema claro/oscuro e icono propio.
 - **Sin envío por email**: la compra se gestiona dentro de la app.
 
@@ -130,7 +137,7 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.2.3.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.2.4.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
@@ -156,13 +163,15 @@ flutter test
 ```
 
 - `test/grocery_controller_test.dart`: alta, duplicados, cantidades, límites,
-  filtros, compra transaccional, omisión de productos ya repuestos y cambios en
-  tiempo real.
+  filtros por pestaña y categoría, persistencia del filtro, compra
+  transaccional, omisión de productos ya repuestos y cambios en tiempo real.
 - `test/widget_test.dart`: estado vacío, alta, selector de emoji, lista de ancho
   completo, toque por pestaña, bloqueo del `+` en faltantes, stepper,
-  eliminación con deshacer, compra asistida, perfiles, actividad y pantalla
-  angosta en tema oscuro.
-- `test/grocery_item_test.dart`: emoji personalizado y emoji por categoría.
+  eliminación con deshacer, compra asistida, filtro por categoría en las 3
+  pestañas, aviso para quitar el filtro, perfiles, actividad y pantalla angosta
+  en tema oscuro.
+- `test/grocery_item_test.dart`: emoji personalizado, emoji por categoría y
+  emojis de limpieza.
 - `test/profile_service_test.dart`: persistencia del perfil e identificador
   estable del dispositivo.
 
@@ -189,7 +198,7 @@ lib/
 │   ├── device_service.dart             # ID estable por celular
 │   ├── notification_service.dart       # FCM + notificaciones locales
 │   ├── profile_service.dart            # Perfil guardado localmente
-│   └── storage_service.dart            # Filtro local
+│   └── storage_service.dart            # Filtros locales
 ├── theme/                              # Material 3 claro/oscuro
 └── widgets/                            # Tarjetas, barra de compra, actividad
 functions/                              # Cloud Functions de notificaciones
@@ -231,6 +240,6 @@ todos los celulares del hogar, excepto al que originó el cambio.
 - Las notificaciones push necesitan desplegar las Cloud Functions y el plan
   **Blaze** de Firebase (tiene cuota gratuita). La sincronización de la heladera
   funciona sin Functions; solo se pierden los avisos.
-- El APK actual es `dist\HeladeraApp-1.2.3.apk`, compilado con la configuración
+- El APK actual es `dist\HeladeraApp-1.2.4.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.2.3+6`.
+- Versión actual: `1.2.4+7`.
