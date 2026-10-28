@@ -8,18 +8,18 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones, **28 tests** aprobados y **APK de
+**Estado:** `flutter analyze` sin observaciones, **32 tests** aprobados y **APK de
 release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.2.5.apk`
+- Archivo: `dist\HeladeraApp-1.2.6.apk`
 - Tamaño: **52,6 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.2.5+8` (`versionCode 8`)
+- Versión: `1.2.6+9` (`versionCode 9`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `38CCAF644B195D47D056E0298961025A0238480D25D373E3B1255B386FA8624E`
+- SHA-256: `889955D49E2D2EAAEF13126E114AE963114F4F519E9B2342753F93AFEEF99E2D`
 
 La sincronización, la compra y las notificaciones nativas están activas con este
 APK. El relay ya está desplegado en Vercel y configurado en Firestore. Instalá
@@ -36,14 +36,18 @@ falta activar Blaze ni pagar Firebase.
 - **Emoji personalizado por alimento**: elegí el ícono que se muestra en grande
   en cada tarjeta. La paleta incluye emojis de limpieza como `🧴` shampoo o
   detergente, `🧼` jabón, `🧽` esponja, `🪣` balde, `🧹` escoba y `🫧` lavandina.
-- **Categoría Limpieza** con `🧴` por defecto, ubicada antes de Otros.
-- **Filtro por categoría**: elegí una o más categorías (Lácteos, Limpieza,
-  Carnes, etc.) y el filtro se aplica a **Todos**, **Faltantes** y **En stock**.
-  El aviso superior muestra las categorías activas y, al tocarlo, quita el
-  filtro. El filtro se guarda localmente en cada celular.
+- **Categorías**: Refrigerados, Congelados, Verduras, Frutas, Carnes, Harinados,
+  Bebidas, Almacén, Limpieza y Otros. Los productos viejos de Lácteos se migran
+  automáticamente a Refrigerados. Limpieza usa `🧴` por defecto.
+- **Filtro por categoría**: elegí una o más categorías (Refrigerados, Congelados,
+  Harinados, Limpieza, etc.) y el filtro se aplica a **Todos**, **Faltantes** y
+  **En stock**. El aviso superior muestra las categorías activas y, al tocarlo,
+  quita el filtro. El filtro se guarda localmente en cada celular.
 - **Control de cantidad `− 0 +`** en cada tarjeta: **0 = falta** y **más de 0 =
   en stock**. El número cambia al instante y la confirmación con Firestore se
   hace en segundo plano.
+- **Confirmación antes de eliminar**: tanto el botón de eliminar como el gesto
+  de deslizar piden confirmación. Después se puede deshacer desde el aviso.
 - **Reposición desde Faltantes**: si un alimento está en 0, el `+` de la
   pestaña Todos queda bloqueado; se repone comprándolo desde Faltantes.
 - **Toque según la pestaña**: en Todos abre la edición, en Faltantes tilda o
@@ -54,10 +58,11 @@ falta activar Blaze ni pagar Firebase.
   - elegí cuántas unidades reponer de cada uno;
   - tocá **Comprado** para actualizar el stock.
   - Si otro integrante ya repuso un producto, la app lo omite y avisa.
-- **Notificaciones nativas en la bandeja de Android**: cuando un producto queda
-  en 0 o alguien confirma una compra, los demás celulares reciben un aviso de
-  **Heladera App**. Se activan con un relay gratuito en Vercel, sin plan Blaze ni
-  tarjeta. Ver [relay/README.md](relay/README.md).
+- **Notificaciones nativas en la bandeja de Android**: solo cuando un producto
+  se termina, los demás celulares reciben **Se terminó [producto]** como
+  **Heladera App**. No se envían avisos de compra. Se activan con un relay
+  gratuito en Vercel, sin plan Blaze ni tarjeta. Ver
+  [relay/README.md](relay/README.md).
 - **Actividad reciente** con quién agregó, repuso, eliminó o dejó sin stock cada
   producto.
 - **Filtros con contadores**: Todos, Faltantes y En stock, respetando el filtro
@@ -77,18 +82,23 @@ falta activar Blaze ni pagar Firebase.
 4. Tocá **Comprado** y confirmá.
 5. La app repone **solo los productos tildados**, con la cantidad elegida, y
    registra la compra en la actividad reciente.
-6. Los otros celulares ven el stock actualizado y, si el relay está configurado,
-   reciben la notificación de compra.
+6. Los otros celulares ven el stock actualizado. La compra **no** envía
+   notificación: los avisos son solo para productos que se terminan.
 
 La compra se hace con una transacción de Firestore: si otro celular ya repuso un
 producto, no se pisa ese stock y se cuenta como omitido.
 
 ## Notificaciones nativas sin Blaze
 
-La app envía avisos a la bandeja de notificaciones de Android cuando:
+La app envía avisos a la bandeja de notificaciones de Android **únicamente**
+cuando un producto queda en **0**. El mensaje es exactamente:
 
-- un producto queda en **0**;
-- se confirma una **compra**.
+```text
+Se terminó [producto]
+```
+
+No incluye el nombre de la persona ni menciona el stock. Las compras no envían
+notificaciones.
 
 El envío usa FCM y un **relay gratuito en Vercel**. No requiere el plan Blaze ni
 método de pago. La app lee `relayUrl` y `relaySecret` desde:
@@ -103,9 +113,9 @@ recompilar.
 **Estado actual:** el relay está desplegado en
 `https://heladera-app-chi.vercel.app/api/notify` y la configuración ya está
 cargada en Firestore. Las reglas también están desplegadas. Solo falta instalar
-`dist\HeladeraApp-1.2.5.apk` en los tres celulares y aceptar el permiso de
-notificaciones (Android 13+). Después, en un celular poné un producto en 0 o
-confirmá una compra: los otros dos deben recibir el aviso.
+`dist\HeladeraApp-1.2.6.apk` en los tres celulares y aceptar el permiso de
+notificaciones (Android 13+). Después, en un celular poné un producto en 0: los
+otros dos deben recibir **Se terminó [producto]**.
 
 Si necesitás recrear el relay desde cero, seguí
 [relay/README.md](relay/README.md). El celular que originó el cambio no recibe su
@@ -170,7 +180,7 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.2.5.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.2.6.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
@@ -196,16 +206,18 @@ flutter test
 ```
 
 - `test/grocery_controller_test.dart`: alta, duplicados, cantidades, límites,
-  filtros por pestaña y categoría, persistencia del filtro, compra
-  transaccional, omisión de productos ya repuestos, cambios en tiempo real y
-  avisos de falta de stock/compra con un dispatcher falso.
+  filtros por pestaña y categoría, migración del filtro viejo de Lácteos,
+  persistencia del filtro, compra transaccional, omisión de productos ya
+  repuestos, cambios en tiempo real y aviso **solo** cuando un producto se
+  termina.
 - `test/widget_test.dart`: estado vacío, alta, selector de emoji, lista de ancho
   completo, toque por pestaña, bloqueo del `+` en faltantes, stepper,
-  eliminación con deshacer, compra asistida, filtro por categoría en las 3
-  pestañas, aviso para quitar el filtro, perfiles, actividad y pantalla angosta
-  en tema oscuro.
-- `test/grocery_item_test.dart`: emoji personalizado, emoji por categoría y
-  emojis de limpieza.
+  confirmación de borrado con deshacer, compra asistida sin aviso de éxito,
+  filtro por categoría en las 3 pestañas, aviso para quitar el filtro, perfiles,
+  actividad y pantalla angosta en tema oscuro.
+- `test/grocery_item_test.dart`: emoji personalizado, emoji por categoría,
+  categorías nuevas y migración de Lácteos a Refrigerados.
+- `test/notification_service_test.dart`: texto exacto `Se terminó [producto]`.
 - `test/profile_service_test.dart`: persistencia del perfil e identificador
   estable del dispositivo.
 
@@ -288,6 +300,6 @@ que originó el cambio.
   se pierden los avisos.
 - Las Cloud Functions de `functions/` quedan como alternativa, pero requieren
   Blaze. No uses relay y Functions a la vez.
-- El APK actual es `dist\HeladeraApp-1.2.5.apk`, compilado con la configuración
+- El APK actual es `dist\HeladeraApp-1.2.6.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.2.5+8`.
+- Versión actual: `1.2.6+9`.

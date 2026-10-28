@@ -12,18 +12,18 @@ const List<GroceryItem> _seed = <GroceryItem>[
   GroceryItem(
     id: 'leche',
     name: 'Leche',
-    category: FoodCategory.lacteos,
+    category: FoodCategory.refrigerados,
   ),
   GroceryItem(
     id: 'queso',
     name: 'Queso cremoso',
-    category: FoodCategory.lacteos,
+    category: FoodCategory.refrigerados,
     quantity: 1,
   ),
   GroceryItem(
     id: 'yogur',
     name: 'Yogur',
-    category: FoodCategory.lacteos,
+    category: FoodCategory.refrigerados,
     quantity: 2,
   ),
 ];
@@ -136,7 +136,7 @@ void main() {
       GroceryItem(
         id: 'leche',
         name: 'Leche',
-        category: FoodCategory.lacteos,
+        category: FoodCategory.refrigerados,
       ),
       GroceryItem(
         id: 'detergente',
@@ -245,10 +245,23 @@ void main() {
     );
   });
 
-  testWidgets('permite eliminar deslizando y deshacer', (tester) async {
+  testWidgets('pide confirmación al eliminar y permite deshacer',
+      (tester) async {
     await _pumpApp(tester, items: _seed);
 
     await tester.drag(find.text('Leche'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Eliminar producto'), findsOneWidget);
+    expect(find.text('Leche'), findsOneWidget);
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eliminar producto'), findsNothing);
+    expect(find.text('Leche'), findsOneWidget);
+
+    await tester.drag(find.text('Leche'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
     expect(find.text('Leche'), findsNothing);
     expect(find.text('Deshacer'), findsOneWidget);
@@ -258,6 +271,9 @@ void main() {
     expect(find.text('Leche'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Eliminar Leche'));
+    await tester.pumpAndSettle();
+    expect(find.text('Eliminar producto'), findsOneWidget);
+    await tester.tap(find.text('Eliminar'));
     await tester.pumpAndSettle();
     expect(find.text('Leche'), findsNothing);
   });
@@ -299,6 +315,8 @@ void main() {
     expect(find.text('Leche'), findsNothing);
     expect(find.text('Tildá lo que compraste'), findsNothing);
     expect(find.text('¡No falta nada!'), findsOneWidget);
+    expect(find.textContaining('repuso'), findsNothing);
+    expect(find.text('Ver stock'), findsNothing);
   });
 
   testWidgets('recibe cambios de otro dispositivo', (tester) async {

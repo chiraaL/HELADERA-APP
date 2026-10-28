@@ -3,10 +3,12 @@
 /// El orden de las constantes define el orden en el que se agrupan los
 /// productos dentro de la heladera y de la lista de faltantes.
 enum FoodCategory {
-  lacteos('Lácteos', '🥛'),
+  refrigerados('Refrigerados', '🥛'),
+  congelados('Congelados', '🧊'),
   verduras('Verduras', '🥬'),
   frutas('Frutas', '🍎'),
   carnes('Carnes', '🥩'),
+  harinados('Harinados', '🌾'),
   bebidas('Bebidas', '🧃'),
   almacen('Almacén', '🥫'),
   limpieza('Limpieza', '🧴'),
@@ -18,7 +20,11 @@ enum FoodCategory {
   final String emoji;
 
   /// Devuelve la categoría con ese nombre o `null` si no existe.
+  ///
+  /// `lacteos` era una categoría anterior. Los productos y filtros guardados
+  /// con ese nombre se migran a [refrigerados] sin perder datos.
   static FoodCategory? tryParse(String? name) {
+    if (name == 'lacteos') return FoodCategory.refrigerados;
     for (final category in values) {
       if (category.name == name) return category;
     }

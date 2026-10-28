@@ -22,10 +22,27 @@ void main() {
     const item = GroceryItem(
       id: 'leche',
       name: 'Leche',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
     );
 
     expect(item.displayEmoji, '🥛');
+  });
+
+  test('incluye refrigerados, congelados y harinados sin lácteos', () {
+    final names = FoodCategory.values.map((category) => category.name).toSet();
+
+    expect(
+      names,
+      containsAll(<String>['refrigerados', 'congelados', 'harinados']),
+    );
+    expect(names, isNot(contains('lacteos')));
+    expect(FoodCategory.congelados.label, 'Congelados');
+    expect(FoodCategory.harinados.label, 'Harinados');
+  });
+
+  test('migra la categoría vieja lácteos a refrigerados', () {
+    expect(FoodCategory.tryParse('lacteos'), FoodCategory.refrigerados);
+    expect(FoodCategory.fromName('lacteos'), FoodCategory.refrigerados);
   });
 
   test('incluye emojis de limpieza y usa 🧴 como emoji de la categoría', () {

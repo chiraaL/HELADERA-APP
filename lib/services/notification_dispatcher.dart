@@ -8,9 +8,4 @@ abstract interface class NotificationDispatcher {
     required String itemId,
     required String itemName,
   });
-
-  Future<void> notifyPurchase({
-    required int products,
-    required int units,
-  });
 }

@@ -385,6 +385,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ItemFilter.inStock => null,
                   },
                   onDelete: () => _handleDelete(item),
+                  confirmDelete: () => _confirmDelete(item),
                 ),
               ),
           ],
@@ -481,19 +482,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      final base = '${widget.profile.name} repuso ${result.units} '
-          '${result.units == 1 ? 'unidad' : 'unidades'} '
-          'de ${result.products} '
-          '${result.products == 1 ? 'producto' : 'productos'}.';
-      _showSnackBar(
-        result.skipped == 0
-            ? base
-            : '$base ${result.skipped} ya estaban en stock.',
-        action: SnackBarAction(
-          label: 'Ver stock',
-          onPressed: () => unawaited(_controller.setFilter(ItemFilter.all)),
-        ),
-      );
+      if (result.skipped > 0) {
+        final skippedLabel =
+            result.skipped == 1 ? 'producto ya estaba' : 'productos ya estaban';
+        _showSnackBar(
+          '${result.skipped} $skippedLabel en stock. La lista se actualizó.',
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _isPurchasing = false);
@@ -613,6 +608,27 @@ class _HomeScreenState extends State<HomeScreen> {
         'No se pudieron guardar los cambios. Revisá la conexión.',
       );
     }
+  }
+
+  Future<bool> _confirmDelete(GroceryItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar producto'),
+        content: Text('¿Querés eliminar "${item.name}" de la lista?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
   }
 
   void _handleDelete(GroceryItem item) {

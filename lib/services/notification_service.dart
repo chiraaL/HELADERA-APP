@@ -15,8 +15,7 @@ import 'notification_dispatcher.dart';
 
 const String _channelId = 'heladera_alertas';
 const String _channelName = 'Alertas de la heladera';
-const String _channelDescription =
-    'Avisos cuando un producto se queda sin stock o cuando alguien compra.';
+const String _channelDescription = 'Avisos cuando un producto se termina.';
 
 /// Registra el token FCM del celular, muestra las notificaciones en primer
 /// plano y avisa a los demás celulares mediante el relay gratuito.
@@ -71,10 +70,9 @@ class NotificationService implements NotificationDispatcher {
     required String itemId,
     required String itemName,
   }) {
-    final actorName = _profile?.name ?? 'Alguien';
     return _sendRelay(
-      title: '$itemName se terminó',
-      body: '$actorName dejó sin stock $itemName.',
+      title: 'Heladera App',
+      body: outOfStockMessage(itemName),
       data: <String, String>{
         'type': 'out_of_stock',
         'itemId': itemId,
@@ -83,24 +81,9 @@ class NotificationService implements NotificationDispatcher {
     );
   }
 
-  @override
-  Future<void> notifyPurchase({
-    required int products,
-    required int units,
-  }) {
-    final actorName = _profile?.name ?? 'Alguien';
-    final productLabel = products == 1 ? 'producto' : 'productos';
-    final unitLabel = units == 1 ? 'unidad' : 'unidades';
-    return _sendRelay(
-      title: 'Compra registrada',
-      body: '$actorName compró $products $productLabel ($units $unitLabel).',
-      data: <String, String>{
-        'type': 'purchase',
-        'productCount': '$products',
-        'unitCount': '$units',
-      },
-    );
-  }
+  /// Texto único de los avisos de falta: no incluye el perfil ni el stock.
+  @visibleForTesting
+  static String outOfStockMessage(String itemName) => 'Se terminó $itemName';
 
   Future<void> _loadRelayConfig() async {
     if (_relayConfigLoaded) return;

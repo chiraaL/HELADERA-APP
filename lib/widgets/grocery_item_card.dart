@@ -16,6 +16,7 @@ class GroceryItemCard extends StatelessWidget {
     required this.onDecrement,
     required this.onIncrement,
     required this.onDelete,
+    this.confirmDelete,
     this.onTap,
     this.purchaseMode = false,
     this.selectedForPurchase = false,
@@ -28,6 +29,11 @@ class GroceryItemCard extends StatelessWidget {
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
   final VoidCallback onDelete;
+
+  /// Pide confirmación antes de eliminar. Se usa tanto para el botón como para
+  /// el gesto de deslizar.
+  final Future<bool> Function()? confirmDelete;
+
   final VoidCallback? onTap;
   final bool purchaseMode;
   final bool selectedForPurchase;
@@ -62,6 +68,10 @@ class GroceryItemCard extends StatelessWidget {
         DismissDirection.endToStart: 0.35,
       },
       background: _DeleteBackground(scheme: scheme),
+      confirmDismiss: (_) async {
+        if (confirmDelete == null) return true;
+        return confirmDelete!();
+      },
       onDismissed: (_) => onDelete(),
       child: Material(
         color: background,
@@ -123,7 +133,11 @@ class GroceryItemCard extends StatelessWidget {
                     else
                       _DeleteButton(
                         itemName: item.name,
-                        onTap: onDelete,
+                        onTap: () async {
+                          if (confirmDelete == null || await confirmDelete!()) {
+                            onDelete();
+                          }
+                        },
                       ),
                   ],
                 ),

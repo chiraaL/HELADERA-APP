@@ -47,7 +47,7 @@ void main() {
 
     final added = await controller.addItem(
       name: '  Leche  ',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
       emoji: '🥛',
     );
     expect(added, isNotNull);
@@ -59,7 +59,7 @@ void main() {
     expect(controller.inStockCount, 0);
     expect(repository.items, hasLength(1));
     expect(repository.items.first.name, 'Leche');
-    expect(repository.items.first.category, FoodCategory.lacteos);
+    expect(repository.items.first.category, FoodCategory.refrigerados);
     expect(repository.items.first.quantity, 0);
 
     final activity = await controller.activityStream.first;
@@ -77,7 +77,8 @@ void main() {
     });
     await controller.load();
 
-    await controller.addItem(name: 'Leche', category: FoodCategory.lacteos);
+    await controller.addItem(
+        name: 'Leche', category: FoodCategory.refrigerados);
     await _flushStreams();
     final duplicate = await controller.addItem(
       name: 'LECHE',
@@ -101,7 +102,7 @@ void main() {
 
     final item = await controller.addItem(
       name: 'Queso',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
       quantity: 2,
     );
     await _flushStreams();
@@ -136,7 +137,7 @@ void main() {
         GroceryItem(
           id: 'queso',
           name: 'Queso',
-          category: FoodCategory.lacteos,
+          category: FoodCategory.refrigerados,
           quantity: 1,
         ),
       ],
@@ -194,12 +195,12 @@ void main() {
 
     await controller.addItem(
       name: 'Leche',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
       quantity: 1,
     );
     await controller.addItem(
       name: 'Queso',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
     );
     await controller.addItem(
       name: 'Tomate',
@@ -237,7 +238,7 @@ void main() {
 
     await controller.addItem(
       name: 'Leche',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
       quantity: 1,
     );
     await controller.addItem(
@@ -283,7 +284,7 @@ void main() {
     expect(controller.countFor(ItemFilter.all), 3);
   });
 
-  test('avisa falta de stock y compra a los demás celulares', () async {
+  test('avisa solo cuando un producto se termina', () async {
     final repository = InMemoryGroceryRepository();
     final notifications = _FakeNotificationDispatcher();
     final controller = createController(
@@ -298,7 +299,7 @@ void main() {
 
     final added = await controller.addItem(
       name: 'Leche',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
       quantity: 1,
     );
     await _flushStreams();
@@ -310,11 +311,10 @@ void main() {
     expect(notifications.lastItemId, added.id);
     expect(notifications.lastItemName, 'Leche');
 
+    // La compra repone el stock, pero no envía ninguna notificación.
     await controller.purchaseItems(<String, int>{added.id: 2});
     await _flushStreams();
-    expect(notifications.purchaseCalls, 1);
-    expect(notifications.lastProducts, 1);
-    expect(notifications.lastUnits, 2);
+    expect(notifications.outOfStockCalls, 1);
 
     await controller.changeQuantity(added.id, 1);
     await _flushStreams();
@@ -323,7 +323,7 @@ void main() {
     final updated = await controller.updateItem(
       added.id,
       name: 'Leche',
-      category: FoodCategory.lacteos,
+      category: FoodCategory.refrigerados,
       quantity: 0,
     );
     await _flushStreams();
@@ -348,6 +348,24 @@ void main() {
     expect(secondController.filter, ItemFilter.inStock);
   });
 
+  test('migra el filtro viejo de lácteos a refrigerados', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'heladera.category_filter.v1': 'lacteos',
+    });
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    expect(
+      controller.categoryFilter,
+      <FoodCategory>{FoodCategory.refrigerados},
+    );
+  });
+
   test('compra solo lo tildado, con la cantidad indicada y sin pisar stock',
       () async {
     final repository = InMemoryGroceryRepository(
@@ -355,17 +373,17 @@ void main() {
         GroceryItem(
           id: 'leche',
           name: 'Leche',
-          category: FoodCategory.lacteos,
+          category: FoodCategory.refrigerados,
         ),
         GroceryItem(
           id: 'queso',
           name: 'Queso',
-          category: FoodCategory.lacteos,
+          category: FoodCategory.refrigerados,
         ),
         GroceryItem(
           id: 'yogur',
           name: 'Yogur',
-          category: FoodCategory.lacteos,
+          category: FoodCategory.refrigerados,
           quantity: 2,
         ),
       ],
@@ -413,7 +431,7 @@ void main() {
         GroceryItem(
           id: 'leche',
           name: 'Leche',
-          category: FoodCategory.lacteos,
+          category: FoodCategory.refrigerados,
         ),
       ],
     );
@@ -445,7 +463,7 @@ void main() {
         GroceryItem(
           id: 'leche',
           name: 'Leche',
-          category: FoodCategory.lacteos,
+          category: FoodCategory.refrigerados,
         ),
       ],
     );
@@ -496,11 +514,8 @@ class _DelayedGroceryRepository extends InMemoryGroceryRepository {
 
 class _FakeNotificationDispatcher implements NotificationDispatcher {
   int outOfStockCalls = 0;
-  int purchaseCalls = 0;
   String? lastItemId;
   String? lastItemName;
-  int? lastProducts;
-  int? lastUnits;
 
   @override
   Future<void> notifyOutOfStock({
@@ -510,15 +525,5 @@ class _FakeNotificationDispatcher implements NotificationDispatcher {
     outOfStockCalls++;
     lastItemId = itemId;
     lastItemName = itemName;
-  }
-
-  @override
-  Future<void> notifyPurchase({
-    required int products,
-    required int units,
-  }) async {
-    purchaseCalls++;
-    lastProducts = products;
-    lastUnits = units;
   }
 }

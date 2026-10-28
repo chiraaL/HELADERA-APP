@@ -73,7 +73,7 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
     super.initState();
     final initial = widget.initialItem;
     _nameController = TextEditingController(text: initial?.name ?? '');
-    _category = initial?.category ?? FoodCategory.lacteos;
+    _category = initial?.category ?? FoodCategory.refrigerados;
     _quantity = initial?.quantity ?? 0;
     final initialEmoji = initial?.emoji.trim() ?? '';
     _emoji = initialEmoji.isEmpty ? _category.emoji : initialEmoji;

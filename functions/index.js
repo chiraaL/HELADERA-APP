@@ -2,7 +2,7 @@
 const admin = require('firebase-admin');
 const logger = require('firebase-functions/logger');
 const {setGlobalOptions} = require('firebase-functions/v2');
-const {onDocumentCreated, onDocumentUpdated} = require('firebase-functions/v2/firestore');
+const {onDocumentUpdated} = require('firebase-functions/v2/firestore');
 
 admin.initializeApp();
 
@@ -128,14 +128,13 @@ exports.notifyOutOfStock = onDocumentUpdated(
     if (!(previousQuantity > 0 && currentQuantity === 0)) return;
 
     const itemName = after.name || 'Producto';
-    const actorName = after.updatedByName || 'Alguien';
 
     try {
       await sendToHousehold({
         householdId: event.params.householdId,
         excludeDeviceId: after.updatedByDeviceId,
-        title: `${itemName} se terminó`,
-        body: `${actorName} dejó sin stock ${itemName}.`,
+        title: 'Heladera App',
+        body: `Se terminó ${itemName}`,
         data: {
           type: 'out_of_stock',
           itemId: event.params.itemId,
@@ -144,37 +143,6 @@ exports.notifyOutOfStock = onDocumentUpdated(
       });
     } catch (error) {
       logger.error('Error en notifyOutOfStock.', {error});
-    }
-  },
-);
-
-/**
- * Avisa a los demás celulares cuando alguien confirma una compra.
- */
-exports.notifyPurchase = onDocumentCreated(
-  'households/{householdId}/activity/{eventId}',
-  async (event) => {
-    const activity = event.data?.data();
-    if (!activity || activity.type !== 'purchase') return;
-
-    const actorName = activity.actorName || 'Alguien';
-    const message = activity.message || `${actorName} confirmó una compra.`;
-
-    try {
-      await sendToHousehold({
-        householdId: event.params.householdId,
-        excludeDeviceId: activity.actorDeviceId,
-        title: 'Compra registrada',
-        body: message,
-        data: {
-          type: 'purchase',
-          eventId: event.params.eventId,
-          productCount: activity.productCount ?? 0,
-          unitCount: activity.unitCount ?? 0,
-        },
-      });
-    } catch (error) {
-      logger.error('Error en notifyPurchase.', {error});
     }
   },
 );

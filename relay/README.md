@@ -5,9 +5,9 @@ hogar sin activar el plan Blaze de Firebase. Las notificaciones aparecen en la
 bandeja de Android como **Heladera App**, no en otra aplicación.
 
 La app ya registra el token FCM de cada celular en
-`households/{householdId}/devices`. Cuando alguien deja un producto en 0 o
-confirma una compra, la app llama a este relay y el relay envía el push a los
-demás dispositivos.
+`households/{householdId}/devices`. Cuando un producto se termina, la app llama
+a este relay y el relay envía el push a los demás dispositivos. Las compras no
+envían notificaciones.
 
 > Las Cloud Functions de `functions/` no hacen falta si usás este relay. No
 > despliegues las dos cosas a la vez o los demás celulares recibirán la
@@ -160,8 +160,8 @@ registrados. La respuesta debe incluir `ok: true`, `devices`, `sent` y
 3. Abrí la app, elegí el perfil y aceptá las notificaciones.
 4. Verificá en Firestore que cada celular tenga su token en
    `households/heladera-familia-lorena-horacio-ulises/devices`.
-5. En un celular poné un producto en 0 o confirmá una compra. Los otros
-   celulares deben recibir la notificación en la bandeja de Android.
+5. En un celular poné un producto en 0. Los otros celulares deben recibir
+   `Se terminó [producto]` en la bandeja de Android. Las compras no notifican.
 
 El celular que originó el cambio no recibe su propia notificación.
 

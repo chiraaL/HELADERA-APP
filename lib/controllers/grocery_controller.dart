@@ -243,21 +243,15 @@ class GroceryController extends ChangeNotifier {
   }
 
   /// Confirma la compra de los productos seleccionados.
-  Future<PurchaseResult> purchaseItems(Map<String, int> quantities) async {
-    final result = await _repository.purchaseItems(
+  ///
+  /// La compra no envía notificaciones: solo se avisa cuando un producto se
+  /// termina.
+  Future<PurchaseResult> purchaseItems(Map<String, int> quantities) {
+    return _repository.purchaseItems(
       quantities: quantities,
       actor: _actor,
       deviceId: _deviceId,
     );
-    if (result.hasPurchases) {
-      unawaited(
-        _notifications?.notifyPurchase(
-          products: result.products,
-          units: result.units,
-        ),
-      );
-    }
-    return result;
   }
 
   Future<GroceryItem?> removeItem(String id) async {
