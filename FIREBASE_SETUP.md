@@ -137,6 +137,10 @@ Para las notificaciones nativas hay dos caminos. Elegí **uno solo**:
 
 No requiere tarjeta ni plan Blaze. La app llama al relay y el relay usa FCM.
 
+> En este proyecto el relay ya está desplegado en
+> `https://heladera-app-chi.vercel.app/api/notify` y configurado en Firestore.
+> Los pasos siguientes son para recrearlo desde cero.
+
 1. Seguí los pasos de [relay/README.md](relay/README.md) para crear la service
    account, desplegar el relay y configurar las variables en Vercel.
 2. En Firestore creá el documento

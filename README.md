@@ -21,10 +21,10 @@ release compilado**.
 - Firma: **debug** (válida para instalar por fuera de Play Store)
 - SHA-256: `38CCAF644B195D47D056E0298961025A0238480D25D373E3B1255B386FA8624E`
 
-La sincronización, la compra y el cliente de notificaciones funcionan con este
-APK. Para activar los avisos falta desplegar el relay gratuito y configurarlo en
-Firestore; seguí `relay/README.md`. No hace falta activar Blaze ni pagar
-Firebase.
+La sincronización, la compra y las notificaciones nativas están activas con este
+APK. El relay ya está desplegado en Vercel y configurado en Firestore. Instalá
+este APK en los tres celulares y aceptá el permiso de notificaciones. No hace
+falta activar Blaze ni pagar Firebase.
 
 
 ## Funcionalidades
@@ -98,27 +98,20 @@ households/heladera-familia-lorena-horacio-ulises/config/notifications
 ```
 
 Por eso, una vez instalado el APK, podés cambiar la URL o el secreto sin
-recompilar. Pasos:
+recompilar.
 
-1. Desplegá el relay siguiendo [relay/README.md](relay/README.md).
-2. Creá el documento `config/notifications` en Firestore con `relayUrl` y
-   `relaySecret`.
-3. Desplegá las reglas (no hacen falta Functions):
+**Estado actual:** el relay está desplegado en
+`https://heladera-app-chi.vercel.app/api/notify` y la configuración ya está
+cargada en Firestore. Las reglas también están desplegadas. Solo falta instalar
+`dist\HeladeraApp-1.2.5.apk` en los tres celulares y aceptar el permiso de
+notificaciones (Android 13+). Después, en un celular poné un producto en 0 o
+confirmá una compra: los otros dos deben recibir el aviso.
 
-   ```powershell
-   firebase deploy --only firestore:rules,firestore:indexes
-   ```
-
-4. Instalá `dist\HeladeraApp-1.2.5.apk` en los tres celulares y aceptá el permiso
-   de notificaciones (Android 13+).
-5. Cerrá y volvé a abrir la app después de crear el documento de configuración.
-6. En un celular poné un producto en 0 o confirmá una compra. Los otros dos
-   deben recibir el aviso.
-
-El celular que originó el cambio no recibe su propia notificación. Si no existe
-el documento de configuración, la app sincroniza y compra normalmente, pero no
-envía avisos. No despliegues a la vez el relay y las Cloud Functions de
-`functions/`: se duplicarían las notificaciones.
+Si necesitás recrear el relay desde cero, seguí
+[relay/README.md](relay/README.md). El celular que originó el cambio no recibe su
+propia notificación. Si no existe el documento de configuración, la app
+sincroniza y compra normalmente, pero no envía avisos. No despliegues a la vez el
+relay y las Cloud Functions de `functions/`: se duplicarían las notificaciones.
 
 ## Perfiles
 
@@ -181,8 +174,8 @@ flutter build appbundle --release
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
-   notificaciones (Android 13+). Sin relay configurado no se envían push, pero el
-   permiso no afecta la sincronización.
+   notificaciones (Android 13+). El relay ya está configurado, así que los avisos
+   deben aparecer en la bandeja de Android.
 4. Verificá que los tres tengan internet la primera vez.
 
 Los tres celulares comparten la misma heladera porque usan el mismo

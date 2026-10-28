@@ -93,6 +93,12 @@ La URL va a ser parecida a:
 https://heladera-relay.vercel.app/api/notify
 ```
 
+En este proyecto quedó desplegada en:
+
+```text
+https://heladera-app-chi.vercel.app/api/notify
+```
+
 ## 5. Configurar la app desde Firestore
 
 En Firestore, creá el documento:
