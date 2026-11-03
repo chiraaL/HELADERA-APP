@@ -49,5 +49,35 @@ abstract final class FoodEmoji {
     '🧤',
     '🗑️',
     '📦',
+    '🫙',
+    '🌭',
+    '🥧',
+    '🧅',
+    '🥔',
+    '🫒',
+    '🥣',
+    '🍲',
+    '🧂',
+    '🪨',
   ];
+
+  /// Nombres de los emojis que pueden resultar ambiguos, para mostrarlos en
+  /// el tooltip y en lectores de pantalla.
+  static const Map<String, String> labels = <String, String>{
+    '🫙': 'Mayonesa',
+    '🌭': 'Salchichas',
+    '🥧': 'Tarta',
+    '🧅': 'Cebolla',
+    '🥔': 'Papa',
+    '🫒': 'Aceite',
+    '🥣': 'Caldo',
+    '🍲': 'Sopa',
+    '🧂': 'Sal fina',
+    '🪨': 'Sal gruesa',
+    '🧺': 'Jabón para lavarropa',
+    '🧴': 'Shampoo',
+    '🧻': 'Papel de cocina',
+  };
+
+  static String labelFor(String emoji) => labels[emoji] ?? '';
 }

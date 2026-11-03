@@ -4,25 +4,23 @@ import 'food_category.dart';
 
 /// Un alimento de la heladera.
 ///
-/// [quantity] indica cuántas unidades hay. Si es 0, el producto falta y se
-/// incluye en la lista de compras; si es mayor a 0, está en stock.
+/// [inStock] indica si hay o no hay. Los datos viejos que guardaban una
+/// cantidad se migran automáticamente: cualquier cantidad mayor a 0 se
+/// considera que hay.
 @immutable
 class GroceryItem {
   const GroceryItem({
     required this.id,
     required this.name,
     required this.category,
-    this.quantity = 0,
+    this.inStock = false,
     this.emoji = '',
   });
 
-  /// Límite superior para evitar cantidades absurdas.
-  static const int maxQuantity = 999;
-
-  /// Reconstruye un item desde `shared_preferences`.
+  /// Reconstruye un item desde `shared_preferences` o Firestore.
   ///
-  /// Es tolerante a datos viejos: si no existe `quantity`, convierte el antiguo
-  /// booleano `inStock` en 1 unidad (o 0 si faltaba).
+  /// Es tolerante a datos viejos: si existe `quantity`, se usa para decidir
+  /// si hay stock. Si no existe, se lee el booleano `inStock`.
   factory GroceryItem.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
     final rawName = json['name'];
@@ -37,7 +35,7 @@ class GroceryItem {
       category: json['category'] is String
           ? FoodCategory.fromName(json['category'] as String)
           : FoodCategory.otros,
-      quantity: _readQuantity(json),
+      inStock: _readInStock(json),
       emoji: json['emoji'] is String ? (json['emoji'] as String).trim() : '',
     );
   }
@@ -45,13 +43,11 @@ class GroceryItem {
   final String id;
   final String name;
   final FoodCategory category;
-  final int quantity;
+  final bool inStock;
 
   /// Emoji elegido para mostrar en la tarjeta. Si está vacío se usa el emoji
   /// de la categoría.
   final String emoji;
-
-  bool get inStock => quantity > 0;
 
   String get displayEmoji {
     final cleanEmoji = emoji.trim();
@@ -61,14 +57,14 @@ class GroceryItem {
   GroceryItem copyWith({
     String? name,
     FoodCategory? category,
-    int? quantity,
+    bool? inStock,
     String? emoji,
   }) {
     return GroceryItem(
       id: id,
       name: name ?? this.name,
       category: category ?? this.category,
-      quantity: (quantity ?? this.quantity).clamp(0, maxQuantity).toInt(),
+      inStock: inStock ?? this.inStock,
       emoji: emoji ?? this.emoji,
     );
   }
@@ -78,20 +74,17 @@ class GroceryItem {
       'id': id,
       'name': name,
       'category': category.name,
-      'quantity': quantity,
+      'inStock': inStock,
+      // Se mantiene `quantity` para que las versiones anteriores de la app
+      // sigan leyendo 1 (hay) o 0 (no hay) sin romperse.
+      'quantity': inStock ? 1 : 0,
       'emoji': emoji,
     };
   }
 
-  static int _readQuantity(Map<String, dynamic> json) {
+  static bool _readInStock(Map<String, dynamic> json) {
     final rawQuantity = json['quantity'];
-    if (rawQuantity is int) {
-      return rawQuantity.clamp(0, maxQuantity).toInt();
-    }
-    if (rawQuantity is num) {
-      return rawQuantity.toInt().clamp(0, maxQuantity).toInt();
-    }
-    // Migración desde la versión con checkbox "En stock / Falta".
-    return json['inStock'] == true ? 1 : 0;
+    if (rawQuantity is num) return rawQuantity > 0;
+    return json['inStock'] == true;
   }
 }

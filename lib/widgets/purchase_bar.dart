@@ -7,13 +7,11 @@ class PurchaseBar extends StatelessWidget {
   const PurchaseBar({
     super.key,
     required this.productCount,
-    required this.unitCount,
     required this.busy,
     required this.onPressed,
   });
 
   final int productCount;
-  final int unitCount;
   final bool busy;
   final VoidCallback onPressed;
 
@@ -45,8 +43,8 @@ class PurchaseBar extends StatelessWidget {
                   Text(
                     productCount == 0
                         ? 'Tildá lo que compraste'
-                        : '$productCount ${productCount == 1 ? 'producto' : 'productos'}'
-                            ' · $unitCount ${unitCount == 1 ? 'unidad' : 'unidades'}',
+                        : '$productCount '
+                            '${productCount == 1 ? 'producto' : 'productos'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -55,7 +53,7 @@ class PurchaseBar extends StatelessWidget {
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    'Se repone el stock en los 3 celulares',
+                    'Se marca como disponible en los 3 celulares',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(

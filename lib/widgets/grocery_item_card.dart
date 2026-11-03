@@ -2,32 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../models/grocery_item.dart';
 import '../theme/app_colors.dart';
-import 'quantity_stepper.dart';
+import 'stock_toggle.dart';
 
 /// Tarjeta de ancho completo con un alimento de la heladera.
 ///
-/// En el modo normal, el control `− cantidad +` cambia el stock. En la pestaña
-/// Faltantes se usa [purchaseMode]: la tarjeta se puede tildar y el control
-/// indica cuántas unidades se van a comprar.
+/// En el modo normal, el interruptor cambia entre "No hay" y "Hay". En la
+/// pestaña Faltantes se usa [purchaseMode]: la tarjeta se puede tildar para
+/// marcarla como comprada.
 class GroceryItemCard extends StatelessWidget {
   const GroceryItemCard({
     super.key,
     required this.item,
-    required this.onDecrement,
-    required this.onIncrement,
+    required this.onStockChanged,
     required this.onDelete,
     this.confirmDelete,
     this.onTap,
     this.purchaseMode = false,
     this.selectedForPurchase = false,
-    this.purchaseQuantity = 1,
     this.onPurchaseSelected,
-    this.onPurchaseQuantityChanged,
   });
 
   final GroceryItem item;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
+  final ValueChanged<bool> onStockChanged;
   final VoidCallback onDelete;
 
   /// Pide confirmación antes de eliminar. Se usa tanto para el botón como para
@@ -37,9 +33,7 @@ class GroceryItemCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool purchaseMode;
   final bool selectedForPurchase;
-  final int purchaseQuantity;
   final VoidCallback? onPurchaseSelected;
-  final ValueChanged<int>? onPurchaseQuantityChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -116,8 +110,8 @@ class GroceryItemCard extends StatelessWidget {
                             label: selected
                                 ? 'EN LA COMPRA'
                                 : item.inStock
-                                    ? 'EN STOCK'
-                                    : 'FALTA',
+                                    ? 'HAY'
+                                    : 'NO HAY',
                             color: selected ? scheme.primary : statusColor,
                           ),
                         ],
@@ -142,21 +136,21 @@ class GroceryItemCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (purchaseMode && !selectedForPurchase)
-                  _AddToPurchaseButton(
-                    itemName: item.name,
-                    onTap: onPurchaseSelected,
-                  )
+                if (purchaseMode)
+                  selectedForPurchase
+                      ? _PurchaseSelectedLabel(itemName: item.name)
+                      : _AddToPurchaseButton(
+                          itemName: item.name,
+                          onTap: onPurchaseSelected,
+                        )
                 else
                   Row(
                     children: [
                       Expanded(
                         child: Text(
-                          purchaseMode
-                              ? 'Unidades a comprar'
-                              : item.quantity == 0
-                                  ? 'Compralo desde Faltantes'
-                                  : 'Unidades en stock',
+                          item.inStock
+                              ? 'Hay en la heladera'
+                              : 'No hay: aparece en Faltantes',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium?.copyWith(
@@ -165,33 +159,14 @@ class GroceryItemCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 126,
-                        child: QuantityStepper(
-                          quantity:
-                              purchaseMode ? purchaseQuantity : item.quantity,
-                          dense: true,
-                          decrementTooltip: purchaseMode
-                              ? 'Comprar una unidad menos de ${item.name}'
-                              : 'Quitar una unidad de ${item.name}',
-                          incrementTooltip: purchaseMode
-                              ? 'Comprar una unidad más de ${item.name}'
-                              : item.quantity == 0
-                                  ? 'Para reponerlo, compralo desde Faltantes'
-                                  : 'Agregar una unidad de ${item.name}',
-                          incrementEnabled: purchaseMode || item.quantity > 0,
-                          onDecrement: purchaseMode
-                              ? (purchaseQuantity <= 1
-                                  ? (onPurchaseSelected ?? () {})
-                                  : () => onPurchaseQuantityChanged
-                                      ?.call(purchaseQuantity - 1))
-                              : onDecrement,
-                          onIncrement: purchaseMode
-                              ? () => onPurchaseQuantityChanged
-                                  ?.call(purchaseQuantity + 1)
-                              : onIncrement,
-                        ),
+                      const SizedBox(width: 10),
+                      StockToggle(
+                        inStock: item.inStock,
+                        dense: true,
+                        tooltip: item.inStock
+                            ? 'Marcar ${item.name} como no hay'
+                            : 'Marcar ${item.name} como hay',
+                        onChanged: onStockChanged,
                       ),
                     ],
                   ),
@@ -379,6 +354,38 @@ class _AddToPurchaseButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PurchaseSelectedLabel extends StatelessWidget {
+  const _PurchaseSelectedLabel({required this.itemName});
+
+  final String itemName;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '$itemName se repone al confirmar la compra',
+      child: Row(
+        children: [
+          Icon(
+            Icons.check_circle_outline_rounded,
+            size: 17,
+            color: scheme.primary,
+          ),
+          const SizedBox(width: 7),
+          Text(
+            'Se repone al confirmar',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
+            ),
+          ),
+        ],
       ),
     );
   }

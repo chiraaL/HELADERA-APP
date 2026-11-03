@@ -6,12 +6,10 @@ import '../models/grocery_item.dart';
 class PurchaseResult {
   const PurchaseResult({
     required this.products,
-    required this.units,
     required this.skipped,
   });
 
   final int products;
-  final int units;
   final int skipped;
 
   bool get hasPurchases => products > 0;
@@ -37,20 +35,20 @@ abstract class GroceryRepository {
     required String deviceId,
   });
 
-  /// Ajusta la cantidad de stock de forma atómica (delta positivo o negativo).
-  Future<int> adjustQuantity(
+  /// Marca un alimento como disponible o faltante.
+  Future<void> setInStock(
     String id,
-    int delta, {
+    bool inStock, {
     required FamilyProfile actor,
     required String deviceId,
   });
 
-  /// Repone stock de los productos indicados.
+  /// Marca como disponibles los productos indicados.
   ///
-  /// Solo actualiza los que siguen en 0; los que otro usuario ya repuso se
+  /// Solo actualiza los que siguen faltando; los que otro usuario ya repuso se
   /// informan en [PurchaseResult.skipped].
   Future<PurchaseResult> purchaseItems({
-    required Map<String, int> quantities,
+    required Set<String> itemIds,
     required FamilyProfile actor,
     required String deviceId,
   });

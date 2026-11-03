@@ -28,6 +28,46 @@ void main() {
     expect(item.displayEmoji, '🥛');
   });
 
+  test('migra cantidades viejas a hay o no hay', () {
+    final withStock = GroceryItem.fromJson(<String, dynamic>{
+      'id': 'leche',
+      'name': 'Leche',
+      'category': 'refrigerados',
+      'quantity': 3,
+    });
+    final empty = GroceryItem.fromJson(<String, dynamic>{
+      'id': 'queso',
+      'name': 'Queso',
+      'category': 'refrigerados',
+      'quantity': 0,
+    });
+    final legacyBoolean = GroceryItem.fromJson(<String, dynamic>{
+      'id': 'yogur',
+      'name': 'Yogur',
+      'category': 'refrigerados',
+      'inStock': true,
+    });
+
+    expect(withStock.inStock, isTrue);
+    expect(empty.inStock, isFalse);
+    expect(legacyBoolean.inStock, isTrue);
+  });
+
+  test('escribe inStock y quantity para compatibilidad', () {
+    const item = GroceryItem(
+      id: 'leche',
+      name: 'Leche',
+      category: FoodCategory.refrigerados,
+      inStock: true,
+    );
+
+    final json = item.toJson();
+
+    expect(json['inStock'], isTrue);
+    expect(json['quantity'], 1);
+    expect(GroceryItem.fromJson(json).inStock, isTrue);
+  });
+
   test('incluye refrigerados, congelados y harinados sin lácteos', () {
     final names = FoodCategory.values.map((category) => category.name).toSet();
 
@@ -57,5 +97,43 @@ void main() {
       FoodEmoji.choices,
       containsAll(<String>['🧴', '🧼', '🧽', '🪣', '🧹', '🫧']),
     );
+  });
+
+  test('incluye los emojis de los productos pedidos', () {
+    expect(
+      FoodEmoji.choices,
+      containsAll(<String>[
+        '🫙',
+        '🌭',
+        '🥧',
+        '🧅',
+        '🥔',
+        '🫒',
+        '🥣',
+        '🍲',
+        '🧂',
+        '🪨',
+        '🧺',
+        '🧴',
+        '🧻',
+      ]),
+    );
+    expect(FoodEmoji.labelFor('🫙'), 'Mayonesa');
+    expect(FoodEmoji.labelFor('🌭'), 'Salchichas');
+    expect(FoodEmoji.labelFor('🥧'), 'Tarta');
+    expect(FoodEmoji.labelFor('🧅'), 'Cebolla');
+    expect(FoodEmoji.labelFor('🥔'), 'Papa');
+    expect(FoodEmoji.labelFor('🫒'), 'Aceite');
+    expect(FoodEmoji.labelFor('🥣'), 'Caldo');
+    expect(FoodEmoji.labelFor('🍲'), 'Sopa');
+    expect(FoodEmoji.labelFor('🧂'), 'Sal fina');
+    expect(FoodEmoji.labelFor('🪨'), 'Sal gruesa');
+    expect(FoodEmoji.labelFor('🧺'), 'Jabón para lavarropa');
+    expect(FoodEmoji.labelFor('🧴'), 'Shampoo');
+    expect(FoodEmoji.labelFor('🧻'), 'Papel de cocina');
+  });
+
+  test('no repite emojis en la lista', () {
+    expect(FoodEmoji.choices.toSet(), hasLength(FoodEmoji.choices.length));
   });
 }

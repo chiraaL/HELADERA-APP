@@ -136,7 +136,7 @@ class GroceryController extends ChangeNotifier {
   Future<GroceryItem?> addItem({
     required String name,
     required FoodCategory category,
-    int quantity = 0,
+    bool inStock = true,
     String emoji = '',
   }) async {
     final cleanName = name.trim();
@@ -146,7 +146,7 @@ class GroceryController extends ChangeNotifier {
       id: _newId(),
       name: cleanName,
       category: category,
-      quantity: quantity.clamp(0, GroceryItem.maxQuantity).toInt(),
+      inStock: inStock,
       emoji: emoji.trim(),
     );
     await _repository.addItem(
@@ -162,7 +162,7 @@ class GroceryController extends ChangeNotifier {
     String id, {
     required String name,
     required FoodCategory category,
-    int? quantity,
+    bool? inStock,
     String? emoji,
   }) async {
     final index = _items.indexWhere((item) => item.id == id);
@@ -175,7 +175,7 @@ class GroceryController extends ChangeNotifier {
     final updated = previous.copyWith(
       name: cleanName,
       category: category,
-      quantity: quantity,
+      inStock: inStock,
       emoji: emoji?.trim(),
     );
     await _repository.updateItem(
@@ -183,7 +183,7 @@ class GroceryController extends ChangeNotifier {
       actor: _actor,
       deviceId: _deviceId,
     );
-    if (previous.quantity > 0 && updated.quantity == 0) {
+    if (previous.inStock && !updated.inStock) {
       unawaited(
         _notifications?.notifyOutOfStock(
           itemId: id,
@@ -194,31 +194,28 @@ class GroceryController extends ChangeNotifier {
     return true;
   }
 
-  /// Ajusta la cantidad de unidades de un alimento (0 = falta).
+  /// Marca un alimento como disponible o faltante.
   ///
-  /// La cantidad se actualiza en pantalla al instante y después se confirma
-  /// contra Firestore. Así el `+`/`-` no espera la ida y vuelta a la red.
-  Future<int> changeQuantity(String id, int delta) async {
+  /// El estado se actualiza en pantalla al instante y después se confirma
+  /// contra Firestore. Si la red falla, se revierte el cambio.
+  Future<bool> setInStock(String id, bool inStock) async {
     final index = _items.indexWhere((item) => item.id == id);
-    if (index == -1) return 0;
+    if (index == -1) return false;
 
     final previous = _items[index];
-    final nextQuantity =
-        (previous.quantity + delta).clamp(0, GroceryItem.maxQuantity).toInt();
-    final appliedDelta = nextQuantity - previous.quantity;
-    if (appliedDelta == 0) return nextQuantity;
+    if (previous.inStock == inStock) return inStock;
 
-    _items[index] = previous.copyWith(quantity: nextQuantity);
+    _items[index] = previous.copyWith(inStock: inStock);
     _notify();
 
     try {
-      final result = await _repository.adjustQuantity(
+      await _repository.setInStock(
         id,
-        delta,
+        inStock,
         actor: _actor,
         deviceId: _deviceId,
       );
-      if (previous.quantity > 0 && result == 0) {
+      if (previous.inStock && !inStock) {
         unawaited(
           _notifications?.notifyOutOfStock(
             itemId: id,
@@ -226,16 +223,13 @@ class GroceryController extends ChangeNotifier {
           ),
         );
       }
-      return result;
+      return inStock;
     } catch (_) {
       // Si Firestore rechaza el cambio, deshacemos solamente este ajuste.
       final currentIndex = _items.indexWhere((item) => item.id == id);
       if (currentIndex != -1) {
-        final current = _items[currentIndex];
-        final reverted = (current.quantity - appliedDelta)
-            .clamp(0, GroceryItem.maxQuantity)
-            .toInt();
-        _items[currentIndex] = current.copyWith(quantity: reverted);
+        _items[currentIndex] =
+            _items[currentIndex].copyWith(inStock: previous.inStock);
         _notify();
       }
       rethrow;
@@ -246,9 +240,9 @@ class GroceryController extends ChangeNotifier {
   ///
   /// La compra no envía notificaciones: solo se avisa cuando un producto se
   /// termina.
-  Future<PurchaseResult> purchaseItems(Map<String, int> quantities) {
+  Future<PurchaseResult> purchaseItems(Set<String> itemIds) {
     return _repository.purchaseItems(
-      quantities: quantities,
+      itemIds: itemIds,
       actor: _actor,
       deviceId: _deviceId,
     );

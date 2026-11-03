@@ -160,8 +160,9 @@ registrados. La respuesta debe incluir `ok: true`, `devices`, `sent` y
 3. Abrí la app, elegí el perfil y aceptá las notificaciones.
 4. Verificá en Firestore que cada celular tenga su token en
    `households/heladera-familia-lorena-horacio-ulises/devices`.
-5. En un celular poné un producto en 0. Los otros celulares deben recibir
-   `Se terminó [producto]` en la bandeja de Android. Las compras no notifican.
+5. En un celular marcá un producto como **No hay**. Los otros celulares deben
+   recibir `Se terminó [producto]` en la bandeja de Android. Las compras no
+   notifican.
 
 El celular que originó el cambio no recibe su propia notificación.
 

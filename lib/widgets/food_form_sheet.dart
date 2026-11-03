@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/food_category.dart';
 import '../models/food_emoji.dart';
 import '../models/grocery_item.dart';
-import 'quantity_stepper.dart';
+import 'stock_toggle.dart';
 
 /// Datos devueltos por el formulario de alimento.
 @immutable
@@ -11,13 +11,13 @@ class FoodFormResult {
   const FoodFormResult({
     required this.name,
     required this.category,
-    required this.quantity,
+    required this.inStock,
     required this.emoji,
   });
 
   final String name;
   final FoodCategory category;
-  final int quantity;
+  final bool inStock;
   final String emoji;
 }
 
@@ -26,10 +26,15 @@ class FoodFormSheet extends StatefulWidget {
   const FoodFormSheet({
     super.key,
     this.initialItem,
+    this.initialInStock = true,
     this.takenNames = const <String>{},
   });
 
   final GroceryItem? initialItem;
+
+  /// Estado inicial para un alimento nuevo. En Faltantes conviene arrancar en
+  /// "No hay"; en el resto de las pestañas, en "Hay".
+  final bool initialInStock;
 
   /// Nombres ya usados (en minúsculas) para validar duplicados.
   final Set<String> takenNames;
@@ -37,6 +42,7 @@ class FoodFormSheet extends StatefulWidget {
   static Future<FoodFormResult?> show(
     BuildContext context, {
     GroceryItem? initialItem,
+    bool initialInStock = true,
     Set<String> takenNames = const <String>{},
   }) {
     return showModalBottomSheet<FoodFormResult>(
@@ -46,6 +52,7 @@ class FoodFormSheet extends StatefulWidget {
       showDragHandle: true,
       builder: (_) => FoodFormSheet(
         initialItem: initialItem,
+        initialInStock: initialInStock,
         takenNames: takenNames,
       ),
     );
@@ -58,15 +65,11 @@ class FoodFormSheet extends StatefulWidget {
 class _FoodFormSheetState extends State<FoodFormSheet> {
   late final TextEditingController _nameController;
   late FoodCategory _category;
-  late int _quantity;
+  late bool _inStock;
   late String _emoji;
   String? _nameError;
 
   bool get _isEditing => widget.initialItem != null;
-
-  /// Un producto que ya está en 0 solo se repone desde Faltantes.
-  bool get _startedMissing =>
-      _isEditing && (widget.initialItem?.quantity ?? 0) == 0;
 
   @override
   void initState() {
@@ -74,7 +77,7 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
     final initial = widget.initialItem;
     _nameController = TextEditingController(text: initial?.name ?? '');
     _category = initial?.category ?? FoodCategory.refrigerados;
-    _quantity = initial?.quantity ?? 0;
+    _inStock = initial?.inStock ?? widget.initialInStock;
     final initialEmoji = initial?.emoji.trim() ?? '';
     _emoji = initialEmoji.isEmpty ? _category.emoji : initialEmoji;
   }
@@ -100,7 +103,7 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
       FoodFormResult(
         name: name,
         category: _category,
-        quantity: _quantity,
+        inStock: _inStock,
         emoji: _emoji,
       ),
     );
@@ -133,8 +136,8 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                 const SizedBox(height: 4),
                 Text(
                   _isEditing
-                      ? 'Actualizá el nombre, la categoría o la cantidad.'
-                      : 'Sumá un producto a tu checklist de la heladera.',
+                      ? 'Actualizá el nombre, la categoría, el ícono o si hay.'
+                      : 'Sumá un producto a tu heladera.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -274,61 +277,43 @@ class _FoodFormSheetState extends State<FoodFormSheet> {
                   clipBehavior: Clip.antiAlias,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              _quantity == 0
-                                  ? Icons.shopping_basket_outlined
-                                  : Icons.inventory_2_outlined,
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Cantidad en stock',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _startedMissing
-                                        ? 'Para reponerlo, compralo desde Faltantes'
-                                        : _quantity == 0
-                                            ? 'Falta comprarlo: aparece en Faltantes'
-                                            : _quantity == 1
-                                                ? 'Tenés 1 unidad en la heladera'
-                                                : 'Tenés $_quantity unidades en la heladera',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        Icon(
+                          _inStock
+                              ? Icons.inventory_2_outlined
+                              : Icons.shopping_basket_outlined,
+                          color: scheme.primary,
                         ),
-                        const SizedBox(height: 12),
-                        QuantityStepper(
-                          quantity: _quantity,
-                          incrementEnabled: !_startedMissing,
-                          incrementTooltip: _startedMissing
-                              ? 'Para reponerlo, compralo desde Faltantes'
-                              : 'Agregar una unidad',
-                          onDecrement: () => setState(() {
-                            if (_quantity > 0) _quantity--;
-                          }),
-                          onIncrement: () => setState(() {
-                            if (_quantity < GroceryItem.maxQuantity) {
-                              _quantity++;
-                            }
-                          }),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _inStock ? 'Hay en la heladera' : 'No hay',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _inStock
+                                    ? 'Aparece en la pestaña En stock.'
+                                    : 'Aparece en Faltantes para comprarlo.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        StockToggle(
+                          inStock: _inStock,
+                          tooltip: 'Cambiar estado del alimento',
+                          onChanged: (value) =>
+                              setState(() => _inStock = value),
                         ),
                       ],
                     ),
@@ -364,12 +349,13 @@ class _EmojiOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final label = FoodEmoji.labelFor(emoji);
     return Tooltip(
-      message: 'Elegir emoji $emoji',
+      message: label.isEmpty ? 'Elegir emoji $emoji' : 'Elegir $label ($emoji)',
       child: Semantics(
         button: true,
         selected: selected,
-        label: 'Emoji $emoji',
+        label: label.isEmpty ? 'Emoji $emoji' : 'Emoji $label',
         child: Material(
           color: selected
               ? scheme.primaryContainer

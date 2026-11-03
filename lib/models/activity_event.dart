@@ -26,7 +26,6 @@ class ActivityEvent {
     required this.message,
     required this.createdAt,
     this.productCount = 0,
-    this.unitCount = 0,
   });
 
   final String id;
@@ -36,7 +35,6 @@ class ActivityEvent {
   final String message;
   final DateTime createdAt;
   final int productCount;
-  final int unitCount;
 
   FamilyProfile? get actor => FamilyProfile.fromId(actorId);
 }

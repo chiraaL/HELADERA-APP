@@ -179,7 +179,7 @@ build/app/outputs/flutter-apk/app-release.apk
 Copialo a `dist/` si querés conservar una copia con nombre y versión:
 
 ```powershell
-Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.2.6.apk
+Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.3.0.apk
 ```
 
 ## 9. Probar con los tres celulares
@@ -196,15 +196,14 @@ no hay avisos.
 
 Pruebas recomendadas:
 
-- **Sincronización:** en el celular A agregá `Leche` con cantidad 1. En el
-  celular B debería aparecer en pocos segundos.
-- **Sin stock:** en el celular B bajá `Leche` a 0. El celular A debería recibir
-  **Se terminó Leche** en la bandeja de Android, sin el nombre del perfil ni
-  menciones al stock.
-- **Compra:** en el celular A entrá a **Faltantes**, tildá `Leche`, elegí 2
-  unidades y tocá **Comprado**. El celular B debe ver el stock en 2, pero **no**
-  debe recibir ninguna notificación: solo se avisa cuando un producto se
-  termina.
+- **Sincronización:** en el celular A agregá `Leche` con el interruptor en
+  **Hay**. En el celular B debería aparecer en pocos segundos.
+- **Sin stock:** en el celular B pasá `Leche` a **No hay**. El celular A debería
+  recibir **Se terminó Leche** en la bandeja de Android, sin el nombre del
+  perfil ni menciones al stock.
+- **Compra:** en el celular A entrá a **Faltantes**, tildá `Leche` y tocá
+  **Comprado**. El celular B debe ver `Leche` en **Hay**, pero **no** debe
+  recibir ninguna notificación: solo se avisa cuando un producto se termina.
 - **Actividad:** tocá el icono de historial y verificá que figure quién hizo cada
   cambio.
 

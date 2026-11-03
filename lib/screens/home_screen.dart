@@ -43,7 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final GroceryController _controller;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  final Map<String, int> _purchaseSelection = <String, int>{};
+  final Set<String> _purchaseSelection = <String>{};
 
   bool _isSearching = false;
   bool _isPurchasing = false;
@@ -72,8 +72,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   int get _purchaseProductCount => _purchaseSelection.length;
-  int get _purchaseUnitCount =>
-      _purchaseSelection.values.fold(0, (total, value) => total + value);
 
   @override
   Widget build(BuildContext context) {
@@ -319,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icons.task_alt_rounded,
           title: '¡No falta nada!',
           message:
-              'No hay productos con cantidad 0. Si algo se termina, bajá su cantidad a 0 para que aparezca acá.',
+              'No hay productos marcados como "No hay". Si algo se termina, cambialo a "No hay" para que aparezca acá.',
           actionLabel: 'Ver todos',
           actionIcon: Icons.list_alt_rounded,
           onAction: () => unawaited(_controller.setFilter(ItemFilter.all)),
@@ -327,8 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ItemFilter.inStock => EmptyState(
           icon: Icons.inventory_2_outlined,
           title: 'Nada en stock todavía',
-          message:
-              'Poné en 1 o más la cantidad de los productos que tengas en la heladera.',
+          message: 'Marcá como "Hay" los productos que tengas en la heladera.',
           actionLabel: 'Ver todos',
           actionIcon: Icons.list_alt_rounded,
           onAction: () => unawaited(_controller.setFilter(ItemFilter.all)),
@@ -372,13 +369,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: GroceryItemCard(
                   item: item,
                   purchaseMode: purchaseMode,
-                  selectedForPurchase: _purchaseSelection.containsKey(item.id),
-                  purchaseQuantity: _purchaseSelection[item.id] ?? 1,
+                  selectedForPurchase: _purchaseSelection.contains(item.id),
                   onPurchaseSelected: () => _togglePurchase(item),
-                  onPurchaseQuantityChanged: (quantity) =>
-                      _setPurchaseQuantity(item, quantity),
-                  onDecrement: () => _changeQuantity(item, -1),
-                  onIncrement: () => _changeQuantity(item, 1),
+                  onStockChanged: (inStock) => _setStock(item, inStock),
                   onTap: switch (_controller.filter) {
                     ItemFilter.all => () => _openEditSheet(item),
                     ItemFilter.missing => () => _togglePurchase(item),
@@ -405,7 +398,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildPurchaseBar(BuildContext context) {
     return PurchaseBar(
       productCount: _purchaseProductCount,
-      unitCount: _purchaseUnitCount,
       busy: _isPurchasing,
       onPressed: _confirmPurchase,
     );
@@ -419,36 +411,29 @@ class _HomeScreenState extends State<HomeScreen> {
             !item.inStock && _controller.includesCategory(item.category))
         .map((item) => item.id)
         .toSet();
-    _purchaseSelection.removeWhere((id, _) => !missingIds.contains(id));
+    _purchaseSelection.removeWhere((id) => !missingIds.contains(id));
   }
 
   void _togglePurchase(GroceryItem item) {
     setState(() {
-      if (_purchaseSelection.remove(item.id) == null) {
-        _purchaseSelection[item.id] = 1;
+      if (!_purchaseSelection.remove(item.id)) {
+        _purchaseSelection.add(item.id);
       }
     });
-  }
-
-  void _setPurchaseQuantity(GroceryItem item, int quantity) {
-    final clamped = quantity.clamp(1, GroceryItem.maxQuantity).toInt();
-    setState(() => _purchaseSelection[item.id] = clamped);
   }
 
   Future<void> _confirmPurchase() async {
     if (_purchaseSelection.isEmpty || _isPurchasing) return;
 
     final productCount = _purchaseProductCount;
-    final unitCount = _purchaseUnitCount;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Confirmar compra'),
         content: Text(
-          '${widget.profile.name} va a reponer $productCount '
-          '${productCount == 1 ? 'producto' : 'productos'} '
-          '($unitCount ${unitCount == 1 ? 'unidad' : 'unidades'}).\n\n'
-          'El stock se va a actualizar en los 3 celulares.',
+          '${widget.profile.name} va a marcar como disponible $productCount '
+          '${productCount == 1 ? 'producto' : 'productos'}.\n\n'
+          'La heladera se va a actualizar en los 3 celulares.',
         ),
         actions: [
           TextButton(
@@ -465,7 +450,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirmed != true || !mounted) return;
 
     setState(() => _isPurchasing = true);
-    final selected = Map<String, int>.from(_purchaseSelection);
+    final selected = Set<String>.from(_purchaseSelection);
     try {
       final result = await _controller.purchaseItems(selected);
       if (!mounted) return;
@@ -500,24 +485,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ------------------------------------------------------------- Acciones
 
-  Future<void> _changeQuantity(GroceryItem item, int delta) async {
-    final previousQuantity = item.quantity;
+  Future<void> _setStock(GroceryItem item, bool inStock) async {
+    final previousInStock = item.inStock;
     try {
-      final nextQuantity = await _controller.changeQuantity(item.id, delta);
+      await _controller.setInStock(item.id, inStock);
       if (!mounted) return;
 
       final leavesCurrentFilter = (_controller.filter == ItemFilter.missing &&
-              previousQuantity == 0 &&
-              nextQuantity > 0) ||
+              !previousInStock &&
+              inStock) ||
           (_controller.filter == ItemFilter.inStock &&
-              previousQuantity > 0 &&
-              nextQuantity == 0);
+              previousInStock &&
+              !inStock);
       if (!leavesCurrentFilter) return;
 
       _showSnackBar(
-        nextQuantity == 0
-            ? '"${item.name}" ahora falta.'
-            : '"${item.name}" ahora está en stock.',
+        inStock ? '"${item.name}" ahora hay.' : '"${item.name}" ahora no hay.',
         action: SnackBarAction(
           label: 'Ver todos',
           onPressed: () => unawaited(_controller.setFilter(ItemFilter.all)),
@@ -526,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (!mounted) return;
       _showSnackBar(
-        'No se pudo cambiar la cantidad. Revisá la conexión.',
+        'No se pudo cambiar el estado. Revisá la conexión.',
       );
     }
   }
@@ -536,6 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final result = await FoodFormSheet.show(
       context,
+      initialInStock: _controller.filter != ItemFilter.missing,
       takenNames:
           _controller.items.map((item) => item.name.toLowerCase()).toSet(),
     );
@@ -545,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final added = await _controller.addItem(
         name: result.name,
         category: result.category,
-        quantity: result.quantity,
+        inStock: result.inStock,
         emoji: result.emoji,
       );
       if (!mounted) return;
@@ -593,7 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
         item.id,
         name: result.name,
         category: result.category,
-        quantity: result.quantity,
+        inStock: result.inStock,
         emoji: result.emoji,
       );
       if (!mounted) return;

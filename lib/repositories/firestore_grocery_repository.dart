@@ -61,7 +61,6 @@ class FirestoreGroceryRepository implements GroceryRepository {
           createdAt:
               createdAt is Timestamp ? createdAt.toDate() : DateTime.now(),
           productCount: (data['productCount'] as num?)?.toInt() ?? 0,
-          unitCount: (data['unitCount'] as num?)?.toInt() ?? 0,
         );
       }).toList(growable: false);
     });
@@ -98,13 +97,12 @@ class FirestoreGroceryRepository implements GroceryRepository {
       final snapshot = await transaction.get(itemRef);
       if (!snapshot.exists) return;
 
-      final previousQuantity =
-          (snapshot.data()?['quantity'] as num?)?.toInt() ?? 0;
+      final previousInStock = _isInStock(snapshot.data() ?? const {});
       transaction.set(
         itemRef,
         _itemData(item, actor, deviceId),
       );
-      if (previousQuantity > 0 && item.quantity == 0) {
+      if (previousInStock && !item.inStock) {
         transaction.set(
           _activity.doc(),
           _activityData(
@@ -119,33 +117,32 @@ class FirestoreGroceryRepository implements GroceryRepository {
   }
 
   @override
-  Future<int> adjustQuantity(
+  Future<void> setInStock(
     String id,
-    int delta, {
+    bool inStock, {
     required FamilyProfile actor,
     required String deviceId,
   }) {
     final itemRef = _item(id);
-    return _firestore.runTransaction<int>((transaction) async {
+    return _firestore.runTransaction<void>((transaction) async {
       final snapshot = await transaction.get(itemRef);
-      if (!snapshot.exists) return 0;
+      if (!snapshot.exists) return;
 
       final data = snapshot.data()!;
-      final previousQuantity = (data['quantity'] as num?)?.toInt() ?? 0;
-      final name = data['name'] as String? ?? 'Producto';
-      final nextQuantity =
-          (previousQuantity + delta).clamp(0, GroceryItem.maxQuantity).toInt();
-      if (nextQuantity == previousQuantity) return nextQuantity;
+      final previousInStock = _isInStock(data);
+      if (previousInStock == inStock) return;
 
+      final name = data['name'] as String? ?? 'Producto';
       transaction.update(itemRef, <String, dynamic>{
-        'quantity': nextQuantity,
+        'inStock': inStock,
+        'quantity': inStock ? 1 : 0,
         'updatedAt': FieldValue.serverTimestamp(),
         'updatedBy': actor.id,
         'updatedByName': actor.name,
         'updatedByDeviceId': deviceId,
       });
 
-      if (previousQuantity > 0 && nextQuantity == 0) {
+      if (previousInStock && !inStock) {
         transaction.set(
           _activity.doc(),
           _activityData(
@@ -156,55 +153,50 @@ class FirestoreGroceryRepository implements GroceryRepository {
           ),
         );
       }
-
-      return nextQuantity;
     });
   }
 
   @override
   Future<PurchaseResult> purchaseItems({
-    required Map<String, int> quantities,
+    required Set<String> itemIds,
     required FamilyProfile actor,
     required String deviceId,
   }) {
-    final entries = quantities.entries.toList(growable: false);
+    final ids = itemIds.toList(growable: false);
     return _firestore.runTransaction<PurchaseResult>((transaction) async {
       final snapshots = <String, DocumentSnapshot<Map<String, dynamic>>>{};
-      for (final entry in entries) {
-        snapshots[entry.key] = await transaction.get(_item(entry.key));
+      for (final id in ids) {
+        snapshots[id] = await transaction.get(_item(id));
       }
 
       final purchased = <String>[];
       var products = 0;
-      var units = 0;
       var skipped = 0;
 
-      for (final entry in entries) {
-        final snapshot = snapshots[entry.key];
+      for (final id in ids) {
+        final snapshot = snapshots[id];
         if (snapshot == null || !snapshot.exists) {
           skipped++;
           continue;
         }
 
         final data = snapshot.data()!;
-        final currentQuantity = (data['quantity'] as num?)?.toInt() ?? 0;
-        if (currentQuantity != 0) {
+        if (_isInStock(data)) {
           skipped++;
           continue;
         }
 
-        final quantity = entry.value.clamp(1, GroceryItem.maxQuantity).toInt();
         final name = data['name'] as String? ?? 'Producto';
         transaction.update(snapshot.reference, <String, dynamic>{
-          'quantity': quantity,
+          'inStock': true,
+          'quantity': 1,
           'updatedAt': FieldValue.serverTimestamp(),
           'updatedBy': actor.id,
           'updatedByName': actor.name,
           'updatedByDeviceId': deviceId,
         });
-        purchased.add('$quantity $name');
+        purchased.add(name);
         products++;
-        units += quantity;
       }
 
       if (purchased.isNotEmpty) {
@@ -216,14 +208,12 @@ class FirestoreGroceryRepository implements GroceryRepository {
             deviceId: deviceId,
             message: '${actor.name} compró ${purchased.join(', ')}.',
             productCount: products,
-            unitCount: units,
           ),
         );
       }
 
       return PurchaseResult(
         products: products,
-        units: units,
         skipped: skipped,
       );
     });
@@ -277,7 +267,9 @@ class FirestoreGroceryRepository implements GroceryRepository {
     return <String, dynamic>{
       'name': item.name,
       'category': item.category.name,
-      'quantity': item.quantity,
+      'inStock': item.inStock,
+      // Compatibilidad con versiones anteriores que leían `quantity`.
+      'quantity': item.inStock ? 1 : 0,
       'emoji': item.emoji,
       'updatedAt': FieldValue.serverTimestamp(),
       'updatedBy': actor.id,
@@ -292,7 +284,6 @@ class FirestoreGroceryRepository implements GroceryRepository {
     required String deviceId,
     required String message,
     int productCount = 0,
-    int unitCount = 0,
   }) {
     return <String, dynamic>{
       'type': type.name,
@@ -302,7 +293,12 @@ class FirestoreGroceryRepository implements GroceryRepository {
       'message': message,
       'createdAt': FieldValue.serverTimestamp(),
       'productCount': productCount,
-      'unitCount': unitCount,
     };
+  }
+
+  bool _isInStock(Map<String, dynamic> data) {
+    final rawQuantity = data['quantity'];
+    if (rawQuantity is num) return rawQuantity > 0;
+    return data['inStock'] == true;
   }
 }

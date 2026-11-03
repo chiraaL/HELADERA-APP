@@ -18,13 +18,13 @@ const List<GroceryItem> _seed = <GroceryItem>[
     id: 'queso',
     name: 'Queso cremoso',
     category: FoodCategory.refrigerados,
-    quantity: 1,
+    inStock: true,
   ),
   GroceryItem(
     id: 'yogur',
     name: 'Yogur',
     category: FoodCategory.refrigerados,
-    quantity: 2,
+    inStock: true,
   ),
 ];
 
@@ -46,6 +46,13 @@ Future<InMemoryGroceryRepository> _pumpApp(
   return repository;
 }
 
+Finder _switchFor(String tooltip) {
+  return find.descendant(
+    of: find.byTooltip(tooltip),
+    matching: find.byType(Switch),
+  );
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -53,7 +60,7 @@ void main() {
 
   testWidgets('muestra el estado vacío y permite agregar un alimento',
       (tester) async {
-    await _pumpApp(tester);
+    final repository = await _pumpApp(tester);
 
     expect(find.text('Tu heladera está vacía'), findsOneWidget);
     expect(find.text('Todos'), findsOneWidget);
@@ -70,7 +77,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Leche'), findsOneWidget);
-    expect(find.text('FALTA'), findsOneWidget);
+    expect(find.text('HAY'), findsOneWidget);
+    expect(repository.items.single.inStock, isTrue);
   });
 
   testWidgets('permite elegir el emoji que se muestra en la tarjeta',
@@ -105,7 +113,7 @@ void main() {
     await tester.tap(find.text('Leche'));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 producto · 1 unidad'), findsOneWidget);
+    expect(find.text('1 producto'), findsOneWidget);
     expect(find.text('Editar alimento'), findsNothing);
 
     await tester.tap(find.text('Leche'));
@@ -142,13 +150,13 @@ void main() {
         id: 'detergente',
         name: 'Detergente',
         category: FoodCategory.limpieza,
-        quantity: 1,
+        inStock: true,
       ),
       GroceryItem(
         id: 'carne',
         name: 'Carne',
         category: FoodCategory.carnes,
-        quantity: 1,
+        inStock: true,
       ),
     ];
     await _pumpApp(tester, items: items);
@@ -192,12 +200,11 @@ void main() {
     expect(find.text('Leche'), findsOneWidget);
   });
 
-  testWidgets('muestra tarjetas de ancho completo y bloquea el + cuando falta',
-      (tester) async {
+  testWidgets('el interruptor cambia entre no hay y hay', (tester) async {
     final repository = await _pumpApp(tester, items: _seed);
 
-    expect(find.text('FALTA'), findsOneWidget);
-    expect(find.text('EN STOCK'), findsNWidgets(2));
+    expect(find.text('NO HAY'), findsOneWidget);
+    expect(find.text('HAY'), findsNWidgets(2));
     expect(find.byType(GridView), findsNothing);
     expect(find.byType(GroceryItemCard), findsNWidgets(3));
 
@@ -212,36 +219,23 @@ void main() {
     expect(quesoTop, greaterThan(lecheTop));
     expect(yogurTop, greaterThan(quesoTop));
 
-    await tester.tap(
-      find.byTooltip('Para reponerlo, compralo desde Faltantes'),
-    );
+    await tester.tap(_switchFor('Marcar Leche como hay'));
     await tester.pumpAndSettle();
-    expect(find.text('FALTA'), findsOneWidget);
+    expect(find.text('NO HAY'), findsNothing);
+    expect(find.text('HAY'), findsNWidgets(3));
     expect(find.text('Editar alimento'), findsNothing);
     expect(
-      repository.items.singleWhere((item) => item.id == 'leche').quantity,
-      0,
+      repository.items.singleWhere((item) => item.id == 'leche').inStock,
+      isTrue,
     );
 
-    await tester.tap(find.byTooltip('Agregar una unidad de Queso cremoso'));
+    await tester.tap(_switchFor('Marcar Leche como no hay'));
     await tester.pumpAndSettle();
-    expect(find.text('FALTA'), findsOneWidget);
-    expect(find.text('EN STOCK'), findsNWidgets(2));
+    expect(find.text('NO HAY'), findsOneWidget);
+    expect(find.text('HAY'), findsNWidgets(2));
     expect(
-      repository.items.singleWhere((item) => item.id == 'queso').quantity,
-      2,
-    );
-
-    await tester.tap(find.byTooltip('Quitar una unidad de Queso cremoso'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Quitar una unidad de Queso cremoso'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('FALTA'), findsNWidgets(2));
-    expect(find.text('EN STOCK'), findsOneWidget);
-    expect(
-      repository.items.singleWhere((item) => item.id == 'queso').quantity,
-      0,
+      repository.items.singleWhere((item) => item.id == 'leche').inStock,
+      isFalse,
     );
   });
 
@@ -278,7 +272,8 @@ void main() {
     expect(find.text('Leche'), findsNothing);
   });
 
-  testWidgets('compra seleccionada y repone solo esa cantidad', (tester) async {
+  testWidgets('compra seleccionada y repone solo los productos tildados',
+      (tester) async {
     final repository = await _pumpApp(tester, items: _seed);
 
     await tester.tap(find.text('Faltantes'));
@@ -288,11 +283,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Seleccionar Leche para comprar').first);
     await tester.pumpAndSettle();
-    expect(find.text('1 producto · 1 unidad'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Comprar una unidad más de Leche'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 producto · 2 unidades'), findsOneWidget);
+    expect(find.text('1 producto'), findsOneWidget);
 
     await tester.tap(find.text('Comprado'));
     await tester.pumpAndSettle();
@@ -307,32 +298,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-        repository.items.singleWhere((item) => item.id == 'leche').quantity, 2);
+      repository.items.singleWhere((item) => item.id == 'leche').inStock,
+      isTrue,
+    );
     expect(
-        repository.items.singleWhere((item) => item.id == 'queso').quantity, 1);
+      repository.items.singleWhere((item) => item.id == 'queso').inStock,
+      isTrue,
+    );
     expect(
-        repository.items.singleWhere((item) => item.id == 'yogur').quantity, 2);
+      repository.items.singleWhere((item) => item.id == 'yogur').inStock,
+      isTrue,
+    );
     expect(find.text('Leche'), findsNothing);
     expect(find.text('Tildá lo que compraste'), findsNothing);
     expect(find.text('¡No falta nada!'), findsOneWidget);
     expect(find.textContaining('repuso'), findsNothing);
     expect(find.text('Ver stock'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('recibe cambios de otro dispositivo', (tester) async {
     final repository = await _pumpApp(tester, items: _seed);
-    expect(find.text('FALTA'), findsOneWidget);
+    expect(find.text('NO HAY'), findsOneWidget);
 
-    await repository.adjustQuantity(
+    await repository.setInStock(
       'leche',
-      1,
+      true,
       actor: FamilyProfile.horacio,
       deviceId: 'device-horacio',
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('FALTA'), findsNothing);
-    expect(find.text('EN STOCK'), findsNWidgets(3));
+    expect(find.text('NO HAY'), findsNothing);
+    expect(find.text('HAY'), findsNWidgets(3));
   });
 
   testWidgets('permite elegir y cambiar de perfil sin contraseña',

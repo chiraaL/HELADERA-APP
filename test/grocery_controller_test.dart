@@ -53,19 +53,42 @@ void main() {
     expect(added, isNotNull);
     expect(added!.name, 'Leche');
     expect(added.emoji, '🥛');
+    expect(added.inStock, isTrue);
     await _flushStreams();
 
-    expect(controller.missingCount, 1);
-    expect(controller.inStockCount, 0);
+    expect(controller.missingCount, 0);
+    expect(controller.inStockCount, 1);
     expect(repository.items, hasLength(1));
     expect(repository.items.first.name, 'Leche');
     expect(repository.items.first.category, FoodCategory.refrigerados);
-    expect(repository.items.first.quantity, 0);
+    expect(repository.items.first.inStock, isTrue);
 
     final activity = await controller.activityStream.first;
     expect(activity, hasLength(1));
     expect(activity.first.type, ActivityType.added);
     expect(activity.first.actorName, 'Lorena');
+  });
+
+  test('permite agregar directamente un producto que falta', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    final added = await controller.addItem(
+      name: 'Queso',
+      category: FoodCategory.refrigerados,
+      inStock: false,
+    );
+    await _flushStreams();
+
+    expect(added, isNotNull);
+    expect(controller.missingCount, 1);
+    expect(controller.inStockCount, 0);
+    expect(repository.items.single.inStock, isFalse);
   });
 
   test('evita nombres duplicados sin distinguir mayúsculas', () async {
@@ -78,7 +101,9 @@ void main() {
     await controller.load();
 
     await controller.addItem(
-        name: 'Leche', category: FoodCategory.refrigerados);
+      name: 'Leche',
+      category: FoodCategory.refrigerados,
+    );
     await _flushStreams();
     final duplicate = await controller.addItem(
       name: 'LECHE',
@@ -91,7 +116,7 @@ void main() {
     expect(controller.isNameTaken('leche'), isTrue);
   });
 
-  test('ajusta la cantidad y deriva el estado', () async {
+  test('cambia entre hay y no hay sin cantidades', () async {
     final repository = InMemoryGroceryRepository();
     final controller = createController(repository);
     addTearDown(() async {
@@ -103,34 +128,37 @@ void main() {
     final item = await controller.addItem(
       name: 'Queso',
       category: FoodCategory.refrigerados,
-      quantity: 2,
+      inStock: true,
     );
     await _flushStreams();
-    expect(item!.quantity, 2);
+    expect(item!.inStock, isTrue);
     expect(controller.missingCount, 0);
     expect(controller.inStockCount, 1);
 
-    await controller.changeQuantity(item.id, -2);
+    await controller.setInStock(item.id, false);
     await _flushStreams();
+    expect(controller.items.single.inStock, isFalse);
     expect(controller.missingCount, 1);
     expect(controller.inStockCount, 0);
 
-    await controller.changeQuantity(item.id, -5);
+    // Repetir el mismo estado no genera otro suceso.
+    await controller.setInStock(item.id, false);
     await _flushStreams();
-    expect(controller.items.first.quantity, 0);
+    expect(controller.items.single.inStock, isFalse);
 
-    await controller.changeQuantity(item.id, 5000);
+    await controller.setInStock(item.id, true);
     await _flushStreams();
-    expect(controller.items.first.quantity, GroceryItem.maxQuantity);
+    expect(controller.items.single.inStock, isTrue);
+    expect(controller.missingCount, 0);
 
     final activity = await controller.activityStream.first;
     expect(
-      activity.any((event) => event.type == ActivityType.outOfStock),
-      isTrue,
+      activity.where((event) => event.type == ActivityType.outOfStock),
+      hasLength(1),
     );
   });
 
-  test('actualiza la cantidad en pantalla antes de que el repositorio confirme',
+  test('actualiza el estado en pantalla antes de que el repositorio confirme',
       () async {
     final repository = _DelayedGroceryRepository(
       initialItems: const <GroceryItem>[
@@ -138,7 +166,7 @@ void main() {
           id: 'queso',
           name: 'Queso',
           category: FoodCategory.refrigerados,
-          quantity: 1,
+          inStock: true,
         ),
       ],
     );
@@ -148,15 +176,15 @@ void main() {
       await repository.dispose();
     });
     await controller.load();
-    expect(controller.items.first.quantity, 1);
+    expect(controller.items.first.inStock, isTrue);
 
-    final pending = controller.changeQuantity('queso', 1);
-    expect(controller.items.first.quantity, 2);
+    final pending = controller.setInStock('queso', false);
+    expect(controller.items.first.inStock, isFalse);
 
     repository.release();
-    expect(await pending, 2);
+    expect(await pending, isFalse);
     await _flushStreams();
-    expect(controller.items.first.quantity, 2);
+    expect(controller.items.first.inStock, isFalse);
   });
 
   test('elimina y restaura un alimento', () async {
@@ -182,6 +210,7 @@ void main() {
     await _flushStreams();
     expect(controller.items, hasLength(1));
     expect(controller.items.first.name, 'Tomate');
+    expect(controller.items.first.inStock, isTrue);
   });
 
   test('ordena faltantes primero y filtra/busca', () async {
@@ -196,15 +225,17 @@ void main() {
     await controller.addItem(
       name: 'Leche',
       category: FoodCategory.refrigerados,
-      quantity: 1,
+      inStock: true,
     );
     await controller.addItem(
       name: 'Queso',
       category: FoodCategory.refrigerados,
+      inStock: false,
     );
     await controller.addItem(
       name: 'Tomate',
       category: FoodCategory.verduras,
+      inStock: false,
     );
     await _flushStreams();
 
@@ -239,16 +270,17 @@ void main() {
     await controller.addItem(
       name: 'Leche',
       category: FoodCategory.refrigerados,
-      quantity: 1,
+      inStock: true,
     );
     await controller.addItem(
       name: 'Detergente',
       category: FoodCategory.limpieza,
+      inStock: false,
     );
     await controller.addItem(
       name: 'Carne',
       category: FoodCategory.carnes,
-      quantity: 1,
+      inStock: true,
     );
     await _flushStreams();
 
@@ -300,23 +332,23 @@ void main() {
     final added = await controller.addItem(
       name: 'Leche',
       category: FoodCategory.refrigerados,
-      quantity: 1,
+      inStock: true,
     );
     await _flushStreams();
     expect(added, isNotNull);
 
-    await controller.changeQuantity(added!.id, -1);
+    await controller.setInStock(added!.id, false);
     await _flushStreams();
     expect(notifications.outOfStockCalls, 1);
     expect(notifications.lastItemId, added.id);
     expect(notifications.lastItemName, 'Leche');
 
     // La compra repone el stock, pero no envía ninguna notificación.
-    await controller.purchaseItems(<String, int>{added.id: 2});
+    await controller.purchaseItems(<String>{added.id});
     await _flushStreams();
     expect(notifications.outOfStockCalls, 1);
 
-    await controller.changeQuantity(added.id, 1);
+    await controller.setInStock(added.id, true);
     await _flushStreams();
     expect(notifications.outOfStockCalls, 1);
 
@@ -324,7 +356,7 @@ void main() {
       added.id,
       name: 'Leche',
       category: FoodCategory.refrigerados,
-      quantity: 0,
+      inStock: false,
     );
     await _flushStreams();
     expect(updated, isTrue);
@@ -366,8 +398,7 @@ void main() {
     );
   });
 
-  test('compra solo lo tildado, con la cantidad indicada y sin pisar stock',
-      () async {
+  test('compra solo lo tildado y sin pisar stock', () async {
     final repository = InMemoryGroceryRepository(
       initialItems: const <GroceryItem>[
         GroceryItem(
@@ -384,7 +415,7 @@ void main() {
           id: 'yogur',
           name: 'Yogur',
           category: FoodCategory.refrigerados,
-          quantity: 2,
+          inStock: true,
         ),
       ],
     );
@@ -395,34 +426,33 @@ void main() {
     });
     await controller.load();
 
-    final result = await controller.purchaseItems(<String, int>{
-      'leche': 2,
-      'queso': 1,
-      'yogur': 5,
+    final result = await controller.purchaseItems(<String>{
+      'leche',
+      'queso',
+      'yogur',
     });
     await _flushStreams();
 
     expect(result.products, 2);
-    expect(result.units, 3);
     expect(result.skipped, 1);
     expect(
-      repository.items.singleWhere((item) => item.id == 'leche').quantity,
-      2,
+      repository.items.singleWhere((item) => item.id == 'leche').inStock,
+      isTrue,
     );
     expect(
-      repository.items.singleWhere((item) => item.id == 'queso').quantity,
-      1,
+      repository.items.singleWhere((item) => item.id == 'queso').inStock,
+      isTrue,
     );
     expect(
-      repository.items.singleWhere((item) => item.id == 'yogur').quantity,
-      2,
+      repository.items.singleWhere((item) => item.id == 'yogur').inStock,
+      isTrue,
     );
 
     final activity = await controller.activityStream.first;
     expect(activity.first.type, ActivityType.purchase);
     expect(activity.first.actorName, 'Lorena');
-    expect(activity.first.unitCount, 3);
-    expect(activity.first.message, contains('Lorena compró 2 Leche, 1 Queso'));
+    expect(activity.first.productCount, 2);
+    expect(activity.first.message, 'Lorena compró Leche, Queso.');
   });
 
   test('si otro celular ya repuso, la compra se omite', () async {
@@ -442,19 +472,19 @@ void main() {
     });
     await controller.load();
 
-    await repository.adjustQuantity(
+    await repository.setInStock(
       'leche',
-      3,
+      true,
       actor: FamilyProfile.horacio,
       deviceId: 'device-horacio',
     );
     await _flushStreams();
-    expect(controller.items.first.quantity, 3);
+    expect(controller.items.first.inStock, isTrue);
 
-    final result = await controller.purchaseItems(<String, int>{'leche': 2});
+    final result = await controller.purchaseItems(<String>{'leche'});
     expect(result.products, 0);
     expect(result.skipped, 1);
-    expect(repository.items.first.quantity, 3);
+    expect(repository.items.first.inStock, isTrue);
   });
 
   test('recibe cambios de otro dispositivo en tiempo real', () async {
@@ -473,17 +503,17 @@ void main() {
       await repository.dispose();
     });
     await controller.load();
-    expect(controller.items.first.quantity, 0);
+    expect(controller.items.first.inStock, isFalse);
 
-    await repository.adjustQuantity(
+    await repository.setInStock(
       'leche',
-      2,
+      true,
       actor: FamilyProfile.horacio,
       deviceId: 'device-horacio',
     );
     await _flushStreams();
 
-    expect(controller.items.first.quantity, 2);
+    expect(controller.items.first.inStock, isTrue);
     expect(controller.missingCount, 0);
   });
 }
@@ -496,16 +526,16 @@ class _DelayedGroceryRepository extends InMemoryGroceryRepository {
   void release() => _gate.complete();
 
   @override
-  Future<int> adjustQuantity(
+  Future<void> setInStock(
     String id,
-    int delta, {
+    bool inStock, {
     required FamilyProfile actor,
     required String deviceId,
   }) async {
     await _gate.future;
-    return super.adjustQuantity(
+    return super.setInStock(
       id,
-      delta,
+      inStock,
       actor: actor,
       deviceId: deviceId,
     );
