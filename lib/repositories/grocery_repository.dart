@@ -20,8 +20,8 @@ abstract class GroceryRepository {
   /// Emite la lista completa cada vez que cambia en cualquier dispositivo.
   Stream<List<GroceryItem>> watchItems();
 
-  /// Emite los últimos sucesos, del más nuevo al más viejo.
-  Stream<List<ActivityEvent>> watchActivity({int limit = 30});
+  /// Emite los sucesos de los últimos 7 días, del más nuevo al más viejo.
+  Stream<List<ActivityEvent>> watchActivity({int limit = 200});
 
   Future<void> addItem(
     GroceryItem item, {

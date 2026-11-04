@@ -42,9 +42,11 @@ class GroceryController extends ChangeNotifier {
   Set<FoodCategory> _categoryFilter = <FoodCategory>{};
   String _query = '';
   bool _isLoading = true;
+  bool _popMuted = false;
   bool _disposed = false;
 
   bool get isLoading => _isLoading;
+  bool get popMuted => _popMuted;
   ItemFilter get filter => _filter;
   Set<FoodCategory> get categoryFilter =>
       Set<FoodCategory>.unmodifiable(_categoryFilter);
@@ -57,7 +59,8 @@ class GroceryController extends ChangeNotifier {
 
   List<GroceryItem> get items => List<GroceryItem>.unmodifiable(_items);
 
-  Stream<List<ActivityEvent>> get activityStream => _repository.watchActivity();
+  Stream<List<ActivityEvent>> get activityStream =>
+      _repository.watchActivity(limit: 200);
 
   int get totalCount => _items.length;
   int get missingCount => _items.where((item) => !item.inStock).length;
@@ -105,8 +108,9 @@ class GroceryController extends ChangeNotifier {
       _categoryFilter = _normalizeCategoryFilter(
         await _storage.loadCategoryFilter(),
       );
+      _popMuted = await _storage.loadPopMuted();
     } catch (error) {
-      debugPrint('Error al cargar los filtros: $error');
+      debugPrint('Error al cargar las preferencias: $error');
     }
 
     final firstSnapshot = Completer<void>();
@@ -295,6 +299,17 @@ class GroceryController extends ChangeNotifier {
 
   Future<void> clearCategoryFilter() {
     return setCategoryFilter(<FoodCategory>{});
+  }
+
+  Future<void> setPopMuted(bool muted) async {
+    if (_popMuted == muted) return;
+    _popMuted = muted;
+    _notify();
+    try {
+      await _storage.savePopMuted(muted);
+    } catch (error) {
+      debugPrint('No se pudo guardar la preferencia de sonido: $error');
+    }
   }
 
   void setQuery(String query) {

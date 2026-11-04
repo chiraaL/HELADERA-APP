@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heladera_app/main.dart';
+import 'package:heladera_app/models/activity_event.dart';
 import 'package:heladera_app/models/family_profile.dart';
 import 'package:heladera_app/models/food_category.dart';
 import 'package:heladera_app/models/grocery_item.dart';
 import 'package:heladera_app/repositories/in_memory_grocery_repository.dart';
+import 'package:heladera_app/services/pop_sound_service.dart';
 import 'package:heladera_app/widgets/grocery_item_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,15 +33,21 @@ const List<GroceryItem> _seed = <GroceryItem>[
 Future<InMemoryGroceryRepository> _pumpApp(
   WidgetTester tester, {
   List<GroceryItem> items = const <GroceryItem>[],
+  List<ActivityEvent> activity = const <ActivityEvent>[],
   FamilyProfile? profile = FamilyProfile.lorena,
+  PopSoundPlayer? popSound,
 }) async {
-  final repository = InMemoryGroceryRepository(initialItems: items);
+  final repository = InMemoryGroceryRepository(
+    initialItems: items,
+    initialActivity: activity,
+  );
   addTearDown(repository.dispose);
   await tester.pumpWidget(
     HeladeraApp(
       repository: repository,
       deviceId: 'device-test',
       initialProfile: profile,
+      popSound: popSound ?? _FakePopSound(),
     ),
   );
   await tester.pumpAndSettle();
@@ -239,6 +247,84 @@ void main() {
     );
   });
 
+  testWidgets('desvanece al pasar a No hay solo en En stock y hace pop',
+      (tester) async {
+    final pop = _FakePopSound();
+    final repository = await _pumpApp(
+      tester,
+      items: _seed,
+      popSound: pop,
+    );
+
+    await tester.tap(find.text('En stock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Queso cremoso'), findsOneWidget);
+
+    await tester.tap(_switchFor('Marcar Queso cremoso como no hay'));
+    await tester.pump();
+
+    expect(pop.playCount, 1);
+    final fadeKey = find.byKey(const ValueKey<String>('fade-queso'));
+    expect(fadeKey, findsOneWidget);
+    expect(find.text('Queso cremoso'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 250));
+    final fade = tester.widget<FadeTransition>(
+      find.descendant(
+        of: fadeKey,
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(fade.opacity.value, lessThan(1.0));
+    expect(fade.opacity.value, greaterThan(0.0));
+
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Queso cremoso'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('fade-queso')), findsNothing);
+    expect(
+      repository.items.singleWhere((item) => item.id == 'queso').inStock,
+      isFalse,
+    );
+  });
+
+  testWidgets('hace pop fuera de En stock sin animación de salida',
+      (tester) async {
+    final pop = _FakePopSound();
+    final repository = await _pumpApp(
+      tester,
+      items: _seed,
+      popSound: pop,
+    );
+
+    await tester.tap(_switchFor('Marcar Queso cremoso como no hay'));
+    await tester.pumpAndSettle();
+
+    expect(pop.playCount, 1);
+    expect(find.byKey(const ValueKey<String>('fade-queso')), findsNothing);
+    expect(find.text('Queso cremoso'), findsOneWidget);
+    expect(
+      repository.items.singleWhere((item) => item.id == 'queso').inStock,
+      isFalse,
+    );
+  });
+
+  testWidgets('permite silenciar el pop y recuerda la preferencia',
+      (tester) async {
+    final pop = _FakePopSound();
+    await _pumpApp(tester, items: _seed, popSound: pop);
+
+    expect(find.byTooltip('Silenciar pop'), findsOneWidget);
+    await tester.tap(find.byTooltip('Silenciar pop'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Activar pop'), findsOneWidget);
+
+    await tester.tap(_switchFor('Marcar Queso cremoso como no hay'));
+    await tester.pumpAndSettle();
+    expect(pop.playCount, 0);
+  });
+
   testWidgets('pide confirmación al eliminar y permite deshacer',
       (tester) async {
     await _pumpApp(tester, items: _seed);
@@ -355,14 +441,50 @@ void main() {
     expect(find.byTooltip('Perfil: Horacio (Papá)'), findsOneWidget);
   });
 
-  testWidgets('muestra la actividad reciente', (tester) async {
+  testWidgets('muestra el registro de los últimos 7 días', (tester) async {
     await _pumpApp(tester, items: _seed);
 
     await tester.tap(find.byTooltip('Actividad reciente'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Actividad reciente'), findsOneWidget);
-    expect(find.text('Todavía no hay actividad.'), findsOneWidget);
+    expect(find.text('Registro de los últimos 7 días'), findsOneWidget);
+    expect(
+      find.text('Todavía no hay movimientos en los últimos 7 días.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('el logo abre el registro y oculta movimientos viejos',
+      (tester) async {
+    final recent = ActivityEvent(
+      id: 'recent',
+      type: ActivityType.added,
+      actorId: FamilyProfile.lorena.id,
+      actorName: FamilyProfile.lorena.name,
+      message: 'Lorena agregó Leche.',
+      createdAt: DateTime.now().subtract(const Duration(days: 1)),
+    );
+    final old = ActivityEvent(
+      id: 'old',
+      type: ActivityType.added,
+      actorId: FamilyProfile.lorena.id,
+      actorName: FamilyProfile.lorena.name,
+      message: 'Lorena agregó Queso.',
+      createdAt: DateTime.now().subtract(const Duration(days: 8)),
+    );
+
+    await _pumpApp(
+      tester,
+      items: _seed,
+      activity: <ActivityEvent>[recent, old],
+    );
+
+    await tester.tap(find.byTooltip('Abrir registro de los últimos 7 días'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Registro de los últimos 7 días'), findsOneWidget);
+    expect(find.text(recent.message), findsOneWidget);
+    expect(find.text(old.message), findsNothing);
   });
 
   testWidgets('se renderiza en pantalla angosta y tema oscuro', (tester) async {
@@ -384,4 +506,16 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Comprado'), findsOneWidget);
   });
+}
+
+class _FakePopSound implements PopSoundPlayer {
+  int playCount = 0;
+
+  @override
+  Future<void> play() async {
+    playCount++;
+  }
+
+  @override
+  Future<void> dispose() async {}
 }

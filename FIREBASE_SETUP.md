@@ -179,7 +179,7 @@ build/app/outputs/flutter-apk/app-release.apk
 Copialo a `dist/` si querés conservar una copia con nombre y versión:
 
 ```powershell
-Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.3.0.apk
+Copy-Item build/app/outputs/flutter-apk/app-release.apk dist/HeladeraApp-1.4.0.apk
 ```
 
 ## 9. Probar con los tres celulares
@@ -204,8 +204,11 @@ Pruebas recomendadas:
 - **Compra:** en el celular A entrá a **Faltantes**, tildá `Leche` y tocá
   **Comprado**. El celular B debe ver `Leche` en **Hay**, pero **no** debe
   recibir ninguna notificación: solo se avisa cuando un producto se termina.
-- **Actividad:** tocá el icono de historial y verificá que figure quién hizo cada
-  cambio.
+- **Registro:** tocá el logo de la heladera (o el icono de historial) y verificá
+  que figuren los movimientos de los últimos 7 días y quién hizo cada cambio.
+- **Fade y pop:** en **En stock**, pasá un producto a **No hay**: la tarjeta debe
+  desvanecerse durante 0,5 s y sonar un pop. En otra pestaña debe sonar el pop
+  sin fade. El icono de volumen silencia el pop y la preferencia se conserva.
 
 ## Problemas frecuentes
 

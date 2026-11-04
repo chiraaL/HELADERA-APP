@@ -9,6 +9,7 @@ import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
 import '../repositories/grocery_repository.dart';
 import '../services/notification_dispatcher.dart';
+import '../services/pop_sound_service.dart';
 import '../widgets/activity_sheet.dart';
 import '../widgets/category_filter_bar.dart';
 import '../widgets/category_filter_sheet.dart';
@@ -27,6 +28,7 @@ class HomeScreen extends StatefulWidget {
     required this.deviceId,
     required this.onChangeProfile,
     this.notifications,
+    this.popSound,
   });
 
   final GroceryRepository repository;
@@ -34,6 +36,7 @@ class HomeScreen extends StatefulWidget {
   final String deviceId;
   final ValueChanged<FamilyProfile> onChangeProfile;
   final NotificationDispatcher? notifications;
+  final PopSoundPlayer? popSound;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -41,9 +44,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final GroceryController _controller;
+  late final PopSoundPlayer _popSound;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final Set<String> _purchaseSelection = <String>{};
+  final Map<String, GroceryItem> _fadingOutItems = <String, GroceryItem>{};
 
   bool _isSearching = false;
   bool _isPurchasing = false;
@@ -57,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
       deviceId: widget.deviceId,
       notifications: widget.notifications,
     );
+    _popSound = widget.popSound ?? PopSoundService();
     _controller.addListener(_prunePurchaseSelection);
     unawaited(_controller.load());
   }
@@ -66,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _controller
       ..removeListener(_prunePurchaseSelection)
       ..dispose();
+    unawaited(_popSound.dispose());
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -139,6 +146,17 @@ class _HomeScreenState extends State<HomeScreen> {
             ]
           : [
               IconButton(
+                onPressed: () => unawaited(
+                  _controller.setPopMuted(!_controller.popMuted),
+                ),
+                tooltip: _controller.popMuted ? 'Activar pop' : 'Silenciar pop',
+                icon: Icon(
+                  _controller.popMuted
+                      ? Icons.volume_off_rounded
+                      : Icons.volume_up_rounded,
+                ),
+              ),
+              IconButton(
                 onPressed: _startSearch,
                 tooltip: 'Buscar',
                 icon: const Icon(Icons.search_rounded),
@@ -176,49 +194,59 @@ class _HomeScreenState extends State<HomeScreen> {
         : '${missing == 1 ? '1 faltante' : '$missing faltantes'}'
             ' · ${inStock == 1 ? '1 en stock' : '$inStock en stock'}';
 
-    return Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(
-            Icons.kitchen_rounded,
-            color: scheme.onPrimary,
-            size: 23,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+    return Tooltip(
+      message: 'Abrir registro de los últimos 7 días',
+      child: InkWell(
+        onTap: _showActivity,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
             children: [
-              Text(
-                'Heladera App',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.kitchen_rounded,
+                  color: scheme.onPrimary,
+                  size: 23,
                 ),
               ),
-              const SizedBox(height: 1),
-              Text(
-                summary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+              const SizedBox(width: 12),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Heladera App',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -346,8 +374,17 @@ class _HomeScreenState extends State<HomeScreen> {
     List<GroceryItem> visibleItems,
   ) {
     final purchaseMode = _controller.filter == ItemFilter.missing;
+    final displayItems = List<GroceryItem>.of(visibleItems);
+    if (_controller.filter == ItemFilter.inStock) {
+      for (final fadingItem in _fadingOutItems.values) {
+        if (!displayItems.any((item) => item.id == fadingItem.id)) {
+          displayItems.add(fadingItem);
+        }
+      }
+    }
+
     final groupedItems = <FoodCategory, List<GroceryItem>>{};
-    for (final item in visibleItems) {
+    for (final item in displayItems) {
       groupedItems.putIfAbsent(item.category, () => <GroceryItem>[]).add(item);
     }
 
@@ -366,20 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
             for (final item in categoryItems)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: GroceryItemCard(
-                  item: item,
-                  purchaseMode: purchaseMode,
-                  selectedForPurchase: _purchaseSelection.contains(item.id),
-                  onPurchaseSelected: () => _togglePurchase(item),
-                  onStockChanged: (inStock) => _setStock(item, inStock),
-                  onTap: switch (_controller.filter) {
-                    ItemFilter.all => () => _openEditSheet(item),
-                    ItemFilter.missing => () => _togglePurchase(item),
-                    ItemFilter.inStock => null,
-                  },
-                  onDelete: () => _handleDelete(item),
-                  confirmDelete: () => _confirmDelete(item),
-                ),
+                child: _buildCard(item, purchaseMode),
               ),
           ],
         ),
@@ -392,6 +416,35 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: children,
+    );
+  }
+
+  Widget _buildCard(GroceryItem item, bool purchaseMode) {
+    final isFading = _controller.filter == ItemFilter.inStock &&
+        _fadingOutItems.containsKey(item.id);
+    final displayItem = isFading ? _fadingOutItems[item.id]! : item;
+
+    final card = GroceryItemCard(
+      item: displayItem,
+      purchaseMode: purchaseMode,
+      selectedForPurchase: _purchaseSelection.contains(item.id),
+      onPurchaseSelected: isFading ? null : () => _togglePurchase(item),
+      onStockChanged: isFading ? (_) {} : (inStock) => _setStock(item, inStock),
+      onTap: isFading
+          ? null
+          : switch (_controller.filter) {
+              ItemFilter.all => () => _openEditSheet(item),
+              ItemFilter.missing => () => _togglePurchase(item),
+              ItemFilter.inStock => null,
+            },
+      onDelete: isFading ? () {} : () => _handleDelete(item),
+      confirmDelete: isFading ? null : () => _confirmDelete(item),
+    );
+
+    if (!isFading) return card;
+    return _FadeOutCard(
+      key: ValueKey<String>('fade-${item.id}'),
+      child: card,
     );
   }
 
@@ -487,6 +540,55 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _setStock(GroceryItem item, bool inStock) async {
     final previousInStock = item.inStock;
+    final shouldFadeOut =
+        previousInStock && !inStock && _controller.filter == ItemFilter.inStock;
+
+    if (shouldFadeOut && _fadingOutItems.containsKey(item.id)) return;
+    if (previousInStock && !inStock) {
+      _playPop();
+    }
+
+    if (shouldFadeOut) {
+      setState(() {
+        _fadingOutItems[item.id] = item.copyWith(inStock: false);
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+
+      GroceryItem? current;
+      for (final candidate in _controller.items) {
+        if (candidate.id == item.id) {
+          current = candidate;
+          break;
+        }
+      }
+      if (current == null || !current.inStock) {
+        setState(() => _fadingOutItems.remove(item.id));
+        return;
+      }
+
+      final pending = _controller.setInStock(item.id, false);
+      setState(() => _fadingOutItems.remove(item.id));
+      try {
+        final changed = await pending;
+        if (!mounted || !changed) return;
+
+        _showSnackBar(
+          '"${item.name}" ahora no hay.',
+          action: SnackBarAction(
+            label: 'Ver todos',
+            onPressed: () => unawaited(_controller.setFilter(ItemFilter.all)),
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        _showSnackBar(
+          'No se pudo cambiar el estado. Revisá la conexión.',
+        );
+      }
+      return;
+    }
+
     try {
       await _controller.setInStock(item.id, inStock);
       if (!mounted) return;
@@ -512,6 +614,11 @@ class _HomeScreenState extends State<HomeScreen> {
         'No se pudo cambiar el estado. Revisá la conexión.',
       );
     }
+  }
+
+  void _playPop() {
+    if (_controller.popMuted) return;
+    unawaited(_popSound.play());
   }
 
   Future<void> _openAddSheet() async {
@@ -581,6 +688,9 @@ class _HomeScreenState extends State<HomeScreen> {
         emoji: result.emoji,
       );
       if (!mounted) return;
+      if (updated && item.inStock && !result.inStock) {
+        _playPop();
+      }
       _showSnackBar(
         updated
             ? 'Cambios guardados.'
@@ -678,6 +788,48 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+}
+
+/// Desvanece una tarjeta durante 500 ms antes de sacarla de la pestaña.
+class _FadeOutCard extends StatefulWidget {
+  const _FadeOutCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FadeOutCard> createState() => _FadeOutCardState();
+}
+
+class _FadeOutCardState extends State<_FadeOutCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 500),
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: IgnorePointer(child: widget.child),
+    );
   }
 }
 

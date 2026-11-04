@@ -8,18 +8,18 @@ sincronizan en tiempo real con Firebase Firestore. No hay usuario ni contraseña
 cada persona elige su perfil (Lorena, Horacio o Ulises) para que la app registre
 quién hizo cada cambio.
 
-**Estado:** `flutter analyze` sin observaciones, **37 tests** aprobados y **APK de
+**Estado:** `flutter analyze` sin observaciones, **42 tests** aprobados y **APK de
 release compilado**.
 
 ## APK listo para instalar
 
-- Archivo: `dist\HeladeraApp-1.3.0.apk`
+- Archivo: `dist\HeladeraApp-1.4.0.apk`
 - Tamaño: **52,8 MB**
 - Paquete: `com.heladera.heladera_app`
-- Versión: `1.3.0+10` (`versionCode 10`)
+- Versión: `1.4.0+11` (`versionCode 11`)
 - Android mínimo: **7.0** (`minSdk 24`)
 - Firma: **debug** (válida para instalar por fuera de Play Store)
-- SHA-256: `733F49F3376B28877D0A2618795EC2EFD0387FFE29ABECFE44E903B404BD94C1`
+- SHA-256: `E6C2A4CA3BE2F18EEFB29D120E4A51F2B6F4A8A1EBB684CFBBA79886487847D1`
 
 La sincronización, la compra y las notificaciones nativas están activas con este
 APK. El relay ya está desplegado en Vercel y configurado en Firestore. Instalá
@@ -68,13 +68,18 @@ falta activar Blaze ni pagar Firebase.
   **Heladera App**. No se envían avisos de compra. Se activan con un relay
   gratuito en Vercel, sin plan Blaze ni tarjeta. Ver
   [relay/README.md](relay/README.md).
-- **Actividad reciente** con quién agregó, repuso, eliminó o dejó sin stock cada
-  producto.
+- **Fade y pop al pasar a No hay**: en **En stock**, la tarjeta se desvanece
+  durante 0,5 s; en cualquier pestaña suena un pop. El botón de volumen de la
+  barra superior silencia el pop y la preferencia se guarda en cada celular.
+- **Registro de los últimos 7 días**: tocá el logo de la heladera (arriba a la
+  izquierda) o el icono de historial para ver quién agregó, repuso, eliminó o
+  dejó sin stock cada producto durante los últimos 7 días.
 - **Filtros con contadores**: Todos, Faltantes y En stock, respetando el filtro
   de categoría activo.
 - **Búsqueda** por nombre o categoría.
-- **Persistencia local** de los filtros (pestaña y categorías) y del perfil con
-  `shared_preferences`; los alimentos viven en Firestore.
+- **Persistencia local** de los filtros (pestaña y categorías), del perfil y de
+  la preferencia de silenciar el pop con `shared_preferences`; los alimentos
+  viven en Firestore.
 - **Material 3** con tema claro/oscuro e icono propio.
 - **Sin envío por email**: la compra se gestiona dentro de la app.
 
@@ -117,7 +122,7 @@ recompilar.
 **Estado actual:** el relay está desplegado en
 `https://heladera-app-chi.vercel.app/api/notify` y la configuración ya está
 cargada en Firestore. Las reglas también están desplegadas. Solo falta instalar
-`dist\HeladeraApp-1.3.0.apk` en los tres celulares y aceptar el permiso de
+`dist\HeladeraApp-1.4.0.apk` en los tres celulares y aceptar el permiso de
 notificaciones (Android 13+). Después, en un celular marcá un producto como
 **No hay**: los otros dos deben recibir **Se terminó [producto]**.
 
@@ -184,7 +189,7 @@ flutter build appbundle --release
 
 ## Instalar en los 3 celulares
 
-1. Pasá `dist\HeladeraApp-1.3.0.apk` a los tres teléfonos (cable USB, Google
+1. Pasá `dist\HeladeraApp-1.4.0.apk` a los tres teléfonos (cable USB, Google
    Drive, Telegram o ADB).
 2. Habilitá **Instalar apps desconocidas** si Android lo pide.
 3. Abrí la app, elegí el perfil de cada persona y aceptá el permiso de
@@ -215,10 +220,11 @@ flutter test
   repuestos, cambios en tiempo real y aviso **solo** cuando un producto se
   termina.
 - `test/widget_test.dart`: estado vacío, alta, selector de emoji, lista de ancho
-  completo, interruptor Hay/No hay, toque por pestaña, confirmación de borrado
-  con deshacer, compra asistida sin aviso de éxito, filtro por categoría en las
-  3 pestañas, aviso para quitar el filtro, perfiles, actividad y pantalla
-  angosta en tema oscuro.
+  completo, interruptor Hay/No hay, fade de 0,5 s solo en En stock, sonido pop
+  en cualquier pestaña, mute persistente, toque por pestaña, confirmación de
+  borrado con deshacer, compra asistida sin aviso de éxito, filtro por categoría
+  en las 3 pestañas, aviso para quitar el filtro, perfiles, registro de los
+  últimos 7 días desde el logo y pantalla angosta en tema oscuro.
 - `test/grocery_item_test.dart`: emoji personalizado, emoji por categoría,
   migración de cantidades viejas a Hay/No hay, compatibilidad de escritura,
   categorías nuevas y los emojis de los productos pedidos.
@@ -250,6 +256,7 @@ lib/
 │   ├── notification_dispatcher.dart    # Contrato de avisos
 │   ├── notification_service.dart       # FCM, relay y avisos locales
 │   ├── profile_service.dart            # Perfil guardado localmente
+│   ├── pop_sound_service.dart          # Canal nativo del sonido pop
 │   └── storage_service.dart            # Filtros locales
 ├── theme/                              # Material 3 claro/oscuro
 └── widgets/                            # Tarjetas, barra de compra, actividad
@@ -305,6 +312,6 @@ que originó el cambio.
   se pierden los avisos.
 - Las Cloud Functions de `functions/` quedan como alternativa, pero requieren
   Blaze. No uses relay y Functions a la vez.
-- El APK actual es `dist\HeladeraApp-1.3.0.apk`, compilado con la configuración
+- El APK actual es `dist\HeladeraApp-1.4.0.apk`, compilado con la configuración
   real de Firebase.
-- Versión actual: `1.3.0+10`.
+- Versión actual: `1.4.0+11`.

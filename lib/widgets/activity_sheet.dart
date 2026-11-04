@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/activity_event.dart';
 import '../theme/app_colors.dart';
 
-/// Hoja con los últimos cambios realizados por la familia.
+/// Hoja con los movimientos de la familia en los últimos 7 días.
 class ActivitySheet extends StatelessWidget {
   const ActivitySheet({super.key, required this.activityStream});
 
@@ -26,14 +26,14 @@ class ActivitySheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Actividad reciente',
+                  'Registro de los últimos 7 días',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Quién hizo cada cambio en la heladera.',
+                  'Movimientos de la familia en la heladera.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -62,7 +62,10 @@ class ActivitySheet extends StatelessWidget {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                final events = snapshot.data!;
+                final cutoff = DateTime.now().subtract(const Duration(days: 7));
+                final events = snapshot.data!
+                    .where((event) => !event.createdAt.isBefore(cutoff))
+                    .toList(growable: false);
                 if (events.isEmpty) {
                   return Center(
                     child: Padding(
@@ -77,7 +80,8 @@ class ActivitySheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Todavía no hay actividad.',
+                            'Todavía no hay movimientos en los últimos 7 días.',
+                            textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),

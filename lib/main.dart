@@ -13,6 +13,7 @@ import 'screens/profile_selection_screen.dart';
 import 'services/device_service.dart';
 import 'services/notification_dispatcher.dart';
 import 'services/notification_service.dart';
+import 'services/pop_sound_service.dart';
 import 'services/profile_service.dart';
 import 'theme/app_theme.dart';
 
@@ -59,6 +60,7 @@ class HeladeraApp extends StatefulWidget {
     this.initialProfile,
     this.profileService,
     this.notifications,
+    this.popSound,
     this.onProfileChanged,
   });
 
@@ -67,6 +69,7 @@ class HeladeraApp extends StatefulWidget {
   final FamilyProfile? initialProfile;
   final ProfileService? profileService;
   final NotificationDispatcher? notifications;
+  final PopSoundPlayer? popSound;
   final Future<void> Function(FamilyProfile profile)? onProfileChanged;
 
   @override
@@ -115,6 +118,7 @@ class _HeladeraAppState extends State<HeladeraApp> {
               profile: profile,
               deviceId: widget.deviceId,
               notifications: widget.notifications,
+              popSound: widget.popSound,
               onChangeProfile: (selected) =>
                   unawaited(_selectProfile(selected)),
             ),

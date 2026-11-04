@@ -37,7 +37,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   }
 
   @override
-  Stream<List<ActivityEvent>> watchActivity({int limit = 30}) {
+  Stream<List<ActivityEvent>> watchActivity({int limit = 200}) {
     return Stream<List<ActivityEvent>>.multi((listener) {
       listener.add(_activitySnapshot(limit));
       final subscription = _activityController.stream.listen(
@@ -189,7 +189,11 @@ class InMemoryGroceryRepository implements GroceryRepository {
   }
 
   List<ActivityEvent> _activitySnapshot(int limit) {
-    return _activity.take(limit).toList(growable: false);
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    return _activity
+        .where((event) => !event.createdAt.isBefore(cutoff))
+        .take(limit)
+        .toList(growable: false);
   }
 
   void _emitItems() {
@@ -214,9 +218,9 @@ class InMemoryGroceryRepository implements GroceryRepository {
       productCount: productCount,
     );
     _activity.insert(0, event);
-    if (_activity.length > 60) _activity.removeRange(60, _activity.length);
+    if (_activity.length > 300) _activity.removeRange(300, _activity.length);
     if (!_activityController.isClosed) {
-      _activityController.add(_activitySnapshot(30));
+      _activityController.add(_activitySnapshot(200));
     }
   }
 }

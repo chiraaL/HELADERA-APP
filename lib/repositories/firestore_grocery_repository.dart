@@ -43,8 +43,12 @@ class FirestoreGroceryRepository implements GroceryRepository {
   }
 
   @override
-  Stream<List<ActivityEvent>> watchActivity({int limit = 30}) {
+  Stream<List<ActivityEvent>> watchActivity({int limit = 200}) {
+    final cutoff = Timestamp.fromDate(
+      DateTime.now().subtract(const Duration(days: 7)),
+    );
     return _activity
+        .where('createdAt', isGreaterThanOrEqualTo: cutoff)
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()

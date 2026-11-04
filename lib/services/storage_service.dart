@@ -15,6 +15,7 @@ class StorageService {
   static const String _itemsKey = 'heladera.items.v1';
   static const String _filterKey = 'heladera.filter.v1';
   static const String _categoryFilterKey = 'heladera.category_filter.v1';
+  static const String _popMutedKey = 'heladera.pop_muted.v1';
 
   Future<List<GroceryItem>> loadItems() async {
     try {
@@ -85,5 +86,20 @@ class StorageService {
       _categoryFilterKey,
       categories.map((category) => category.name).join(','),
     );
+  }
+
+  Future<bool> loadPopMuted() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_popMutedKey) ?? false;
+    } catch (error) {
+      debugPrint('No se pudo leer la preferencia de sonido: $error');
+      return false;
+    }
+  }
+
+  Future<void> savePopMuted(bool muted) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_popMutedKey, muted);
   }
 }

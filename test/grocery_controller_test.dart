@@ -380,6 +380,25 @@ void main() {
     expect(secondController.filter, ItemFilter.inStock);
   });
 
+  test('persiste la preferencia de silenciar el pop', () async {
+    final repository = InMemoryGroceryRepository();
+    final controller = createController(repository);
+    addTearDown(() async {
+      controller.dispose();
+      await repository.dispose();
+    });
+    await controller.load();
+
+    expect(controller.popMuted, isFalse);
+    await controller.setPopMuted(true);
+    expect(controller.popMuted, isTrue);
+
+    final secondController = createController(repository);
+    addTearDown(secondController.dispose);
+    await secondController.load();
+    expect(secondController.popMuted, isTrue);
+  });
+
   test('migra el filtro viejo de lácteos a refrigerados', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'heladera.category_filter.v1': 'lacteos',
