@@ -11,6 +11,11 @@ quién hizo cada cambio.
 **Estado:** `flutter analyze` sin observaciones, **42 tests** aprobados y **APK de
 release compilado**.
 
+> **Si vas a retomar el proyecto después de formatear la PC**, leé
+> [CONTEXTO_PARA_RETOMAR.md](CONTEXTO_PARA_RETOMAR.md). Ahí está el estado
+> completo, el checklist de respaldo y los pasos para reinstalar Flutter,
+> Firebase y compilar de nuevo.
+
 ## APK listo para instalar
 
 - Archivo: `dist\HeladeraApp-1.4.0.apk`
@@ -265,6 +270,7 @@ relay/                                  # Relay gratuito para FCM (Vercel)
 firestore.rules                         # Reglas de Firestore
 firebase.json                           # Configuración de Firebase CLI
 FIREBASE_SETUP.md                       # Guía de configuración
+CONTEXTO_PARA_RETOMAR.md                # Estado y pasos para retomar el proyecto
 relay/README.md                         # Guía del relay de notificaciones
 ```
 
@@ -272,7 +278,7 @@ relay/README.md                         # Guía del relay de notificaciones
 
 ```text
 households/{householdId}/items/{itemId}
-  name, category, quantity,
+  name, category, inStock, quantity, emoji,
   updatedAt, updatedBy, updatedByName, updatedByDeviceId
 
 households/{householdId}/activity/{eventId}
