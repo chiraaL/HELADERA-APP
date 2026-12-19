@@ -11,12 +11,13 @@ import 'repositories/grocery_repository.dart';
 import 'screens/family_code_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_selection_screen.dart';
+import 'screens/version_update_screen.dart';
 import 'services/device_service.dart';
-import 'services/notification_dispatcher.dart';
 import 'services/notification_service.dart';
 import 'services/pop_sound_service.dart';
 import 'services/profile_service.dart';
 import 'services/storage_service.dart';
+import 'services/version_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -39,58 +40,149 @@ Future<void> main() async {
 
     final notifications = NotificationService.instance;
 
-    if (savedHouseholdId == null) {
-      // Primera vez: no hay código de familia. Mostrar pantalla para generar
-      // o ingresar uno antes de arrancar la heladera.
-      runApp(
-        _OnboardingApp(
-          deviceId: deviceId,
-          initialProfile: profile,
-          profileService: profileService,
-          firestore: FirebaseFirestore.instance,
-        ),
-      );
-      return;
-    }
-
-    await notifications.initialize(
-      deviceId: deviceId,
-      profile: profile,
-      householdId: savedHouseholdId,
-    );
-
     runApp(
-      HeladeraApp(
-        householdId: savedHouseholdId,
-        repository: FirestoreGroceryRepository(
-          householdId: savedHouseholdId,
-        ),
+      AppWrapper(
         deviceId: deviceId,
-        firestore: FirebaseFirestore.instance,
         initialProfile: profile,
         profileService: profileService,
+        firestore: FirebaseFirestore.instance,
         notifications: notifications,
-        onProfileChanged: (profile) =>
-            notifications.updateProfile(profile),
-        onLeaveHousehold: () {
-          // En main() no hay State para hacer setState, así que reiniciamos
-          // el onboarding mostrando la pantalla de código de familia.
-          unawaited(StorageService().clearHouseholdId());
-          runApp(
-            _OnboardingApp(
-              deviceId: deviceId,
-              initialProfile: profile,
-              profileService: profileService,
-              firestore: FirebaseFirestore.instance,
-            ),
-          );
-        },
+        savedHouseholdId: savedHouseholdId,
       ),
     );
   } catch (error, stackTrace) {
     debugPrint('Error al iniciar la app: $error');
     debugPrintStack(stackTrace: stackTrace);
     runApp(const StartupErrorApp());
+  }
+}
+
+/// Widget que verifica si hay una actualización disponible antes de mostrar
+/// la app principal o el onboarding.
+class AppWrapper extends StatefulWidget {
+  const AppWrapper({
+    super.key,
+    required this.deviceId,
+    required this.initialProfile,
+    required this.profileService,
+    required this.firestore,
+    required this.notifications,
+    required this.savedHouseholdId,
+  });
+
+  final String deviceId;
+  final UserProfile? initialProfile;
+  final ProfileService profileService;
+  final FirebaseFirestore firestore;
+  final NotificationService notifications;
+  final String? savedHouseholdId;
+
+  @override
+  State<AppWrapper> createState() => _AppWrapperState();
+}
+
+class _AppWrapperState extends State<AppWrapper> {
+  bool _checking = true;
+  AppVersionInfo? _updateInfo;
+  bool _hasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkVersion();
+  }
+
+  Future<void> _checkVersion() async {
+    try {
+      final versionService = VersionService(firestore: widget.firestore);
+      final update = await versionService.checkForUpdate();
+      if (!mounted) return;
+      setState(() {
+        _updateInfo = update;
+        _checking = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _hasError = true;
+        _checking = false;
+      });
+    }
+  }
+
+  void _retryVersionCheck() {
+    setState(() {
+      _checking = true;
+      _hasError = false;
+      _updateInfo = null;
+    });
+    _checkVersion();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_checking) {
+      return const MaterialApp(
+        home: Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+
+    if (_updateInfo != null) {
+      return VersionUpdateScreen(
+        version: _updateInfo!,
+        onUpdateChecked: _retryVersionCheck,
+      );
+    }
+
+    return _buildMainApp();
+  }
+
+  Widget _buildMainApp() {
+    final householdId = widget.savedHouseholdId;
+
+    if (householdId == null) {
+      // Primera vez: no hay código de familia. Mostrar pantalla para generar
+      // o ingresar uno antes de arrancar la heladera.
+      return _OnboardingApp(
+        deviceId: widget.deviceId,
+        initialProfile: widget.initialProfile,
+        profileService: widget.profileService,
+        firestore: widget.firestore,
+      );
+    }
+
+    return HeladeraApp(
+      householdId: householdId,
+      repository: FirestoreGroceryRepository(
+        householdId: householdId,
+      ),
+      deviceId: widget.deviceId,
+      firestore: widget.firestore,
+      initialProfile: widget.initialProfile,
+      profileService: widget.profileService,
+      notifications: widget.notifications,
+      onProfileChanged: (profile) =>
+          widget.notifications.updateProfile(profile),
+      onLeaveHousehold: () {
+        unawaited(StorageService().clearHouseholdId());
+        if (!mounted) return;
+        setState(() {
+          // Forzar reconstrucción para mostrar onboarding
+        });
+        runApp(
+          AppWrapper(
+            deviceId: widget.deviceId,
+            initialProfile: widget.initialProfile,
+            profileService: widget.profileService,
+            firestore: widget.firestore,
+            notifications: widget.notifications,
+            savedHouseholdId: null,
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -228,7 +320,7 @@ class HeladeraApp extends StatefulWidget {
   final FirebaseFirestore? firestore;
   final UserProfile? initialProfile;
   final ProfileService? profileService;
-  final NotificationDispatcher? notifications;
+  final NotificationService? notifications;
   final PopSoundPlayer? popSound;
   final Future<void> Function(UserProfile profile)? onProfileChanged;
   final VoidCallback? onLeaveHousehold;
