@@ -1,8 +1,11 @@
 /// Filtros de la pantalla principal.
+///
+/// El orden de las constantes define el orden en el que se muestran las
+/// pestañas: 1ra = En stock, 2da = Faltantes, 3ra = Todos.
 enum ItemFilter {
-  all('Todos'),
+  inStock('En stock'),
   missing('Faltantes'),
-  inStock('En stock');
+  all('Todos');
 
   const ItemFilter(this.label);
 

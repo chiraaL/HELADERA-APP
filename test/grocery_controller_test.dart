@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heladera_app/controllers/grocery_controller.dart';
 import 'package:heladera_app/models/activity_event.dart';
-import 'package:heladera_app/models/family_profile.dart';
+import 'package:heladera_app/models/user_profile.dart';
 import 'package:heladera_app/models/food_category.dart';
 import 'package:heladera_app/models/grocery_item.dart';
 import 'package:heladera_app/models/item_filter.dart';
@@ -22,12 +22,12 @@ void main() {
 
   GroceryController createController(
     InMemoryGroceryRepository repository, {
-    FamilyProfile actor = FamilyProfile.lorena,
+    UserProfile? actor,
     NotificationDispatcher? notifications,
   }) {
     return GroceryController(
       repository: repository,
-      actor: actor,
+      actor: actor ?? UserProfile.create('Lorena'),
       deviceId: 'device-test',
       notifications: notifications,
     );
@@ -146,6 +146,8 @@ void main() {
     await _flushStreams();
     expect(controller.items.single.inStock, isFalse);
 
+    // Desde "Todos" no se puede pasar a "Hay"; usar "Faltantes" para eso.
+    await controller.setFilter(ItemFilter.missing);
     await controller.setInStock(item.id, true);
     await _flushStreams();
     expect(controller.items.single.inStock, isTrue);
@@ -494,7 +496,7 @@ void main() {
     await repository.setInStock(
       'leche',
       true,
-      actor: FamilyProfile.horacio,
+      actor: UserProfile.create('Horacio'),
       deviceId: 'device-horacio',
     );
     await _flushStreams();
@@ -527,7 +529,7 @@ void main() {
     await repository.setInStock(
       'leche',
       true,
-      actor: FamilyProfile.horacio,
+      actor: UserProfile.create('Horacio'),
       deviceId: 'device-horacio',
     );
     await _flushStreams();
@@ -548,7 +550,7 @@ class _DelayedGroceryRepository extends InMemoryGroceryRepository {
   Future<void> setInStock(
     String id,
     bool inStock, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     await _gate.future;

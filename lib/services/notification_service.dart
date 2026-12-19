@@ -10,7 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
-import '../models/family_profile.dart';
+import '../models/user_profile.dart';
 import 'notification_dispatcher.dart';
 
 const String _channelId = 'heladera_alertas';
@@ -33,15 +33,18 @@ class NotificationService implements NotificationDispatcher {
   String _relayUrl = AppConfig.notifyRelayUrl;
   String _relaySecret = AppConfig.notifyRelaySecret;
   String? _deviceId;
-  FamilyProfile? _profile;
+  String? _householdId;
+  UserProfile? _profile;
   StreamSubscription<String>? _tokenSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
 
   Future<void> initialize({
     required String deviceId,
-    FamilyProfile? profile,
+    required String householdId,
+    UserProfile? profile,
   }) async {
     _deviceId = deviceId;
+    _householdId = householdId;
     _profile = profile;
     if (_initialized) {
       await _saveDevice();
@@ -60,7 +63,7 @@ class NotificationService implements NotificationDispatcher {
     );
   }
 
-  Future<void> updateProfile(FamilyProfile profile) async {
+  Future<void> updateProfile(UserProfile profile) async {
     _profile = profile;
     await _saveDevice();
   }
@@ -87,11 +90,12 @@ class NotificationService implements NotificationDispatcher {
 
   Future<void> _loadRelayConfig() async {
     if (_relayConfigLoaded) return;
+    if (_householdId == null) return;
 
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('households')
-          .doc(AppConfig.householdId)
+          .doc(_householdId)
           .collection('config')
           .doc('notifications')
           .get()
@@ -200,12 +204,13 @@ class NotificationService implements NotificationDispatcher {
   Future<void> _saveToken(String token) async {
     if (FirebaseAuth.instance.currentUser == null) return;
     final deviceId = _deviceId;
-    if (deviceId == null) return;
+    final householdId = _householdId;
+    if (deviceId == null || householdId == null) return;
 
     try {
       await FirebaseFirestore.instance
           .collection('households')
-          .doc(AppConfig.householdId)
+          .doc(householdId)
           .collection('devices')
           .doc(deviceId)
           .set(<String, dynamic>{

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../models/activity_event.dart';
-import '../models/family_profile.dart';
+import '../models/user_profile.dart';
 import '../models/grocery_item.dart';
 import 'grocery_repository.dart';
 
@@ -52,7 +52,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   @override
   Future<void> addItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     _items.removeWhere((existing) => existing.id == item.id);
@@ -68,7 +68,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   @override
   Future<void> updateItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final index = _items.indexWhere((existing) => existing.id == item.id);
@@ -90,7 +90,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   Future<void> setInStock(
     String id,
     bool inStock, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final index = _items.indexWhere((item) => item.id == id);
@@ -113,7 +113,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   @override
   Future<PurchaseResult> purchaseItems({
     required Set<String> itemIds,
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final purchased = <String>[];
@@ -149,7 +149,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   @override
   Future<void> deleteItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final before = _items.length;
@@ -166,7 +166,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
   @override
   Future<void> restoreItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     if (_items.any((existing) => existing.id == item.id)) return;
@@ -204,7 +204,7 @@ class InMemoryGroceryRepository implements GroceryRepository {
 
   void _record({
     required ActivityType type,
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String message,
     int productCount = 0,
   }) {

@@ -1,4 +1,4 @@
-import 'family_profile.dart';
+import 'user_profile.dart';
 
 /// Tipo de suceso que se muestra en la actividad reciente.
 enum ActivityType {
@@ -36,5 +36,6 @@ class ActivityEvent {
   final DateTime createdAt;
   final int productCount;
 
-  FamilyProfile? get actor => FamilyProfile.fromId(actorId);
+  // El perfil de usuario se resuelve por nombre (actorName) en la UI, no por id.
+  UserProfile? get actor => null;
 }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heladera_app/models/family_profile.dart';
+import 'package:heladera_app/models/user_profile.dart';
 import 'package:heladera_app/services/device_service.dart';
 import 'package:heladera_app/services/profile_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,11 +15,11 @@ void main() {
     final service = ProfileService();
     expect(await service.load(), isNull);
 
-    await service.save(FamilyProfile.horacio);
-    expect(await service.load(), FamilyProfile.horacio);
+    await service.save(UserProfile.create('Horacio'));
+    expect((await service.load())?.name, 'Horacio');
 
-    await service.save(FamilyProfile.ulises);
-    expect(await service.load(), FamilyProfile.ulises);
+    await service.save(UserProfile.create('Ulises'));
+    expect((await service.load())?.name, 'Ulises');
   });
 
   test('el identificador del dispositivo se mantiene estable', () async {

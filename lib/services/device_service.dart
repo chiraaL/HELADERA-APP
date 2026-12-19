@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Identificador estable de este celular.
 ///
 /// Se usa para no enviar la notificación push al dispositivo que hizo el
-/// cambio. No identifica a la persona: eso lo hace [FamilyProfile].
+/// cambio. No identifica a la persona: eso lo hace [UserProfile].
 class DeviceService {
   static const String _deviceKey = 'heladera.device.v1';
 

@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../models/activity_event.dart';
-import '../models/family_profile.dart';
+import '../models/user_profile.dart';
 import '../models/food_category.dart';
 import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
@@ -19,7 +19,7 @@ import '../services/storage_service.dart';
 class GroceryController extends ChangeNotifier {
   GroceryController({
     required GroceryRepository repository,
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
     StorageService? storage,
     NotificationDispatcher? notifications,
@@ -30,7 +30,7 @@ class GroceryController extends ChangeNotifier {
         _notifications = notifications;
 
   final GroceryRepository _repository;
-  final FamilyProfile _actor;
+  final UserProfile _actor;
   final String _deviceId;
   final StorageService _storage;
   final NotificationDispatcher? _notifications;
@@ -202,12 +202,19 @@ class GroceryController extends ChangeNotifier {
   ///
   /// El estado se actualiza en pantalla al instante y después se confirma
   /// contra Firestore. Si la red falla, se revierte el cambio.
+  ///
+  /// Desde la pestaña Todos no se puede pasar a "Hay": eso solo se hace
+  /// confirmando la compra en Faltantes.
   Future<bool> setInStock(String id, bool inStock) async {
     final index = _items.indexWhere((item) => item.id == id);
     if (index == -1) return false;
 
     final previous = _items[index];
     if (previous.inStock == inStock) return inStock;
+
+    if (inStock && _filter == ItemFilter.all) {
+      return previous.inStock;
+    }
 
     _items[index] = previous.copyWith(inStock: inStock);
     _notify();

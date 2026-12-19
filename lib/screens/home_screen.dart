@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/grocery_controller.dart';
-import '../models/family_profile.dart';
+import '../models/user_profile.dart';
 import '../models/food_category.dart';
 import '../models/grocery_item.dart';
 import '../models/item_filter.dart';
@@ -24,6 +25,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.repository,
+    required this.householdId,
     required this.profile,
     required this.deviceId,
     required this.onChangeProfile,
@@ -32,9 +34,10 @@ class HomeScreen extends StatefulWidget {
   });
 
   final GroceryRepository repository;
-  final FamilyProfile profile;
+  final String householdId;
+  final UserProfile profile;
   final String deviceId;
-  final ValueChanged<FamilyProfile> onChangeProfile;
+  final ValueChanged<UserProfile> onChangeProfile;
   final NotificationDispatcher? notifications;
   final PopSoundPlayer? popSound;
 
@@ -167,9 +170,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.history_rounded),
               ),
               IconButton(
+                onPressed: _showFamilyCode,
+                tooltip: 'Código de familia: ${widget.householdId}',
+                icon: const Icon(
+                  Icons.qr_code_2_rounded,
+                  size: 22,
+                ),
+              ),
+              IconButton(
                 onPressed: _showProfileSwitcher,
-                tooltip:
-                    'Perfil: ${widget.profile.name} (${widget.profile.role})',
+                tooltip: 'Perfil: ${widget.profile.name}',
                 icon: CircleAvatar(
                   radius: 15,
                   backgroundColor:
@@ -429,7 +439,15 @@ class _HomeScreenState extends State<HomeScreen> {
       purchaseMode: purchaseMode,
       selectedForPurchase: _purchaseSelection.contains(item.id),
       onPurchaseSelected: isFading ? null : () => _togglePurchase(item),
-      onStockChanged: isFading ? (_) {} : (inStock) => _setStock(item, inStock),
+      onStockChanged:
+          isFading
+              ? (_) {}
+              : (inStock) {
+                  // En la pestaña Todos no se puede pasar de "No hay" a "Hay".
+                  // Eso solo se hace desde Faltantes confirmando la compra.
+                  if (_controller.filter == ItemFilter.all && inStock) return;
+                  _setStock(item, inStock);
+                },
       onTap: isFading
           ? null
           : switch (_controller.filter) {

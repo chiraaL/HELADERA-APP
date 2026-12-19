@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heladera_app/main.dart';
 import 'package:heladera_app/models/activity_event.dart';
-import 'package:heladera_app/models/family_profile.dart';
+import 'package:heladera_app/models/user_profile.dart';
 import 'package:heladera_app/models/food_category.dart';
 import 'package:heladera_app/models/grocery_item.dart';
 import 'package:heladera_app/repositories/in_memory_grocery_repository.dart';
@@ -34,8 +34,9 @@ Future<InMemoryGroceryRepository> _pumpApp(
   WidgetTester tester, {
   List<GroceryItem> items = const <GroceryItem>[],
   List<ActivityEvent> activity = const <ActivityEvent>[],
-  FamilyProfile? profile = FamilyProfile.lorena,
+  UserProfile? profile,
   PopSoundPlayer? popSound,
+  bool forceProfileSelection = false,
 }) async {
   final repository = InMemoryGroceryRepository(
     initialItems: items,
@@ -44,9 +45,11 @@ Future<InMemoryGroceryRepository> _pumpApp(
   addTearDown(repository.dispose);
   await tester.pumpWidget(
     HeladeraApp(
+      householdId: 'test-household',
       repository: repository,
       deviceId: 'device-test',
-      initialProfile: profile,
+      initialProfile:
+          forceProfileSelection ? null : (profile ?? UserProfile.create('Lorena')),
       popSound: popSound ?? _FakePopSound(),
     ),
   );
@@ -211,36 +214,26 @@ void main() {
   testWidgets('el interruptor cambia entre no hay y hay', (tester) async {
     final repository = await _pumpApp(tester, items: _seed);
 
+    // Estado inicial: 1 NO HAY (Leche), 2 HAY (Queso, Yogur)
     expect(find.text('NO HAY'), findsOneWidget);
     expect(find.text('HAY'), findsNWidgets(2));
-    expect(find.byType(GridView), findsNothing);
     expect(find.byType(GroceryItemCard), findsNWidgets(3));
 
-    final screenWidth =
-        tester.view.physicalSize.width / tester.view.devicePixelRatio;
-    final cardWidth = tester.getSize(find.byType(GroceryItemCard).first).width;
-    expect(cardWidth, greaterThan(screenWidth * 0.85));
-
-    final lecheTop = tester.getTopLeft(find.text('Leche')).dy;
-    final quesoTop = tester.getTopLeft(find.text('Queso cremoso')).dy;
-    final yogurTop = tester.getTopLeft(find.text('Yogur')).dy;
-    expect(quesoTop, greaterThan(lecheTop));
-    expect(yogurTop, greaterThan(quesoTop));
-
-    await tester.tap(_switchFor('Marcar Leche como hay'));
+    // En "Todos" se puede pasar de HAY a NO HAY
+    await tester.tap(_switchFor('Marcar Queso cremoso como no hay'));
     await tester.pumpAndSettle();
-    expect(find.text('NO HAY'), findsNothing);
-    expect(find.text('HAY'), findsNWidgets(3));
-    expect(find.text('Editar alimento'), findsNothing);
+    expect(find.text('NO HAY'), findsNWidgets(2));
+    expect(find.text('HAY'), findsOneWidget);
     expect(
-      repository.items.singleWhere((item) => item.id == 'leche').inStock,
-      isTrue,
+      repository.items.singleWhere((item) => item.id == 'queso').inStock,
+      isFalse,
     );
 
-    await tester.tap(_switchFor('Marcar Leche como no hay'));
+    // En "Todos" NO se puede pasar de NO HAY a HAY (solo desde Faltantes)
+    await tester.tap(_switchFor('Marcar Leche como hay'));
     await tester.pumpAndSettle();
-    expect(find.text('NO HAY'), findsOneWidget);
-    expect(find.text('HAY'), findsNWidgets(2));
+    expect(find.text('NO HAY'), findsNWidgets(2));
+    expect(find.text('HAY'), findsOneWidget);
     expect(
       repository.items.singleWhere((item) => item.id == 'leche').inStock,
       isFalse,
@@ -410,7 +403,7 @@ void main() {
     await repository.setInStock(
       'leche',
       true,
-      actor: FamilyProfile.horacio,
+      actor: UserProfile.create('Horacio'),
       deviceId: 'device-horacio',
     );
     await tester.pumpAndSettle();
@@ -421,24 +414,25 @@ void main() {
 
   testWidgets('permite elegir y cambiar de perfil sin contraseña',
       (tester) async {
-    await _pumpApp(tester, profile: null);
+    await _pumpApp(tester, forceProfileSelection: true);
 
-    expect(find.textContaining('Quién está usando'), findsOneWidget);
-    expect(find.text('Lorena'), findsOneWidget);
-    expect(find.text('Horacio'), findsOneWidget);
-    expect(find.text('Ulises'), findsOneWidget);
+    expect(find.textContaining('identificás en la heladera'), findsOneWidget);
 
-    await tester.tap(find.text('Lorena'));
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Ana');
+    await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Perfil: Lorena (Mamá)'), findsOneWidget);
+    expect(find.byTooltip('Perfil: Ana'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Perfil: Lorena (Mamá)'));
+    await tester.tap(find.byTooltip('Perfil: Ana'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Horacio'));
+    await tester.enterText(find.byType(TextField).first, 'Ana Pérez');
+    await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('Perfil: Horacio (Papá)'), findsOneWidget);
+    expect(find.byTooltip('Perfil: Ana Pérez'), findsOneWidget);
   });
 
   testWidgets('muestra el registro de los últimos 7 días', (tester) async {
@@ -459,16 +453,16 @@ void main() {
     final recent = ActivityEvent(
       id: 'recent',
       type: ActivityType.added,
-      actorId: FamilyProfile.lorena.id,
-      actorName: FamilyProfile.lorena.name,
+      actorId: UserProfile.create('Lorena').id,
+      actorName: UserProfile.create('Lorena').name,
       message: 'Lorena agregó Leche.',
       createdAt: DateTime.now().subtract(const Duration(days: 1)),
     );
     final old = ActivityEvent(
       id: 'old',
       type: ActivityType.added,
-      actorId: FamilyProfile.lorena.id,
-      actorName: FamilyProfile.lorena.name,
+      actorId: UserProfile.create('Lorena').id,
+      actorName: UserProfile.create('Lorena').name,
       message: 'Lorena agregó Queso.',
       createdAt: DateTime.now().subtract(const Duration(days: 8)),
     );

@@ -1,17 +1,15 @@
 /// Configuración compartida de la app.
+///
+/// El `householdId` (código de familia) ya no es un valor fijo de compilación:
+/// lo elige cada usuario al instalar la app (generar o ingresar código) y se
+/// guarda localmente. Se usa el ID legacy solo para migrar datos existentes la
+/// primera vez.
 abstract final class AppConfig {
-  /// Identificador fijo del hogar.
-  ///
-  /// Los tres celulares usan este mismo valor, por eso comparten la heladera
-  /// sin necesidad de cuentas ni contraseñas. Se puede cambiar al compilar con:
-  ///
-  /// `flutter build apk --dart-define=HOUSEHOLD_ID=mi-hogar`
-  ///
-  /// Si se cambia, también hay que actualizar `firestore.rules`.
-  static const String householdId = String.fromEnvironment(
-    'HOUSEHOLD_ID',
-    defaultValue: 'heladera-familia-lorena-horacio-ulises',
-  );
+  /// Identificador del hogar usado antes de introducir los códigos de familia.
+  /// Se mantiene solo para migrar los datos del primer usuario a su propio
+  /// código de familia sin perder nada.
+  static const String legacyHouseholdId =
+      'heladera-familia-lorena-horacio-ulises';
 
   /// Endpoint del relay que envía las notificaciones FCM.
   ///

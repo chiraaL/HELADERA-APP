@@ -1,5 +1,5 @@
 import '../models/activity_event.dart';
-import '../models/family_profile.dart';
+import '../models/user_profile.dart';
 import '../models/grocery_item.dart';
 
 /// Resultado de confirmar una compra.
@@ -25,13 +25,13 @@ abstract class GroceryRepository {
 
   Future<void> addItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   });
 
   Future<void> updateItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   });
 
@@ -39,7 +39,7 @@ abstract class GroceryRepository {
   Future<void> setInStock(
     String id,
     bool inStock, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   });
 
@@ -49,19 +49,19 @@ abstract class GroceryRepository {
   /// informan en [PurchaseResult.skipped].
   Future<PurchaseResult> purchaseItems({
     required Set<String> itemIds,
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   });
 
   Future<void> deleteItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   });
 
   Future<void> restoreItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   });
 }

@@ -3,11 +3,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // La app usa autenticación anónima: el perfil identifica a la persona,
-    // pero no autentica. El ID fijo del hogar limita el acceso a esta familia.
-    // Si compilás con otro HOUSEHOLD_ID, actualizá también este valor.
+    // pero no autentica. Cualquier hogar (código de familia) es accesible para
+    // usuarios autenticados anónimamente.
     function isFamily(householdId) {
-      return request.auth != null
-        && householdId == 'heladera-familia-lorena-horacio-ulises';
+      return request.auth != null;
     }
 
     function validItem() {
@@ -33,6 +32,7 @@ service cloud.firestore {
 
     match /households/{householdId} {
       allow read: if isFamily(householdId);
+      allow create: if isFamily(householdId);
 
       // Configuración del relay de notificaciones. Se edita desde la consola
       // de Firebase; la app solo necesita leerla.

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/activity_event.dart';
-import '../models/family_profile.dart';
+import '../models/user_profile.dart';
 import '../models/grocery_item.dart';
 import 'grocery_repository.dart';
 
@@ -73,7 +73,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
   @override
   Future<void> addItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final batch = _firestore.batch();
@@ -93,7 +93,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
   @override
   Future<void> updateItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final itemRef = _item(item.id);
@@ -124,7 +124,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
   Future<void> setInStock(
     String id,
     bool inStock, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) {
     final itemRef = _item(id);
@@ -163,7 +163,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
   @override
   Future<PurchaseResult> purchaseItems({
     required Set<String> itemIds,
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) {
     final ids = itemIds.toList(growable: false);
@@ -226,7 +226,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
   @override
   Future<void> deleteItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final batch = _firestore.batch();
@@ -246,7 +246,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
   @override
   Future<void> restoreItem(
     GroceryItem item, {
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
   }) async {
     final batch = _firestore.batch();
@@ -265,7 +265,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
 
   Map<String, dynamic> _itemData(
     GroceryItem item,
-    FamilyProfile actor,
+    UserProfile actor,
     String deviceId,
   ) {
     return <String, dynamic>{
@@ -284,7 +284,7 @@ class FirestoreGroceryRepository implements GroceryRepository {
 
   Map<String, dynamic> _activityData({
     required ActivityType type,
-    required FamilyProfile actor,
+    required UserProfile actor,
     required String deviceId,
     required String message,
     int productCount = 0,
