@@ -118,4 +118,9 @@ class StorageService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_householdIdKey, householdId);
   }
+
+  Future<void> clearHouseholdId() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_householdIdKey);
+  }
 }

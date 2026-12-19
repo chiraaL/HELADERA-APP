@@ -66,11 +66,25 @@ Future<void> main() async {
           householdId: savedHouseholdId,
         ),
         deviceId: deviceId,
+        firestore: FirebaseFirestore.instance,
         initialProfile: profile,
         profileService: profileService,
         notifications: notifications,
         onProfileChanged: (profile) =>
             notifications.updateProfile(profile),
+        onLeaveHousehold: () {
+          // En main() no hay State para hacer setState, así que reiniciamos
+          // el onboarding mostrando la pantalla de código de familia.
+          unawaited(StorageService().clearHouseholdId());
+          runApp(
+            _OnboardingApp(
+              deviceId: deviceId,
+              initialProfile: profile,
+              profileService: profileService,
+              firestore: FirebaseFirestore.instance,
+            ),
+          );
+        },
       ),
     );
   } catch (error, stackTrace) {
@@ -91,7 +105,7 @@ class _OnboardingApp extends StatefulWidget {
   final String deviceId;
   final UserProfile? initialProfile;
   final ProfileService? profileService;
-  final FirebaseFirestore firestore;
+  final FirebaseFirestore? firestore;
 
   @override
   State<_OnboardingApp> createState() => _OnboardingAppState();
@@ -121,6 +135,15 @@ class _OnboardingAppState extends State<_OnboardingApp> {
     });
   }
 
+  Future<void> _onLeaveHousehold() async {
+    await StorageService().clearHouseholdId();
+    if (!mounted) return;
+    setState(() {
+      _householdId = null;
+      _ready = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = _profile;
@@ -138,7 +161,7 @@ class _OnboardingAppState extends State<_OnboardingApp> {
                     unawaited(_selectProfile(selected)),
               )
             : FamilyCodeScreen(
-                firestore: widget.firestore,
+                firestore: widget.firestore!,
                 profile: profile,
                 onCodeReady: _onCodeReady,
               ),
@@ -162,11 +185,13 @@ class _OnboardingAppState extends State<_OnboardingApp> {
             householdId: _householdId!,
           ),
           deviceId: widget.deviceId,
+          firestore: FirebaseFirestore.instance,
           initialProfile: profile,
           profileService: widget.profileService,
           notifications: NotificationService.instance,
           onProfileChanged: (p) =>
               NotificationService.instance.updateProfile(p),
+          onLeaveHousehold: _onLeaveHousehold,
         );
       },
     );
@@ -188,21 +213,25 @@ class HeladeraApp extends StatefulWidget {
     required this.householdId,
     required this.repository,
     required this.deviceId,
+    this.firestore,
     this.initialProfile,
     this.profileService,
     this.notifications,
     this.popSound,
     this.onProfileChanged,
+    this.onLeaveHousehold,
   });
 
   final String householdId;
   final GroceryRepository repository;
   final String deviceId;
+  final FirebaseFirestore? firestore;
   final UserProfile? initialProfile;
   final ProfileService? profileService;
   final NotificationDispatcher? notifications;
   final PopSoundPlayer? popSound;
   final Future<void> Function(UserProfile profile)? onProfileChanged;
+  final VoidCallback? onLeaveHousehold;
 
   @override
   State<HeladeraApp> createState() => _HeladeraAppState();
@@ -247,6 +276,7 @@ class _HeladeraAppState extends State<HeladeraApp> {
           : HomeScreen(
               key: ValueKey<String>(profile.id),
               repository: widget.repository,
+              firestore: widget.firestore,
               householdId: widget.householdId,
               profile: profile,
               deviceId: widget.deviceId,
@@ -254,6 +284,7 @@ class _HeladeraAppState extends State<HeladeraApp> {
               popSound: widget.popSound,
               onChangeProfile: (selected) =>
                   unawaited(_selectProfile(selected)),
+              onLeaveHousehold: widget.onLeaveHousehold,
             ),
     );
   }

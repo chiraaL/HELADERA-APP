@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/grocery_controller.dart';
@@ -10,6 +11,7 @@ import '../models/item_filter.dart';
 import '../repositories/grocery_repository.dart';
 import '../services/notification_dispatcher.dart';
 import '../services/pop_sound_service.dart';
+import '../services/storage_service.dart';
 import '../widgets/activity_sheet.dart';
 import '../widgets/category_filter_bar.dart';
 import '../widgets/category_filter_sheet.dart';
@@ -24,21 +26,25 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.repository,
+    this.firestore,
     required this.householdId,
     required this.profile,
     required this.deviceId,
     required this.onChangeProfile,
     this.notifications,
     this.popSound,
+    this.onLeaveHousehold,
   });
 
   final GroceryRepository repository;
+  final FirebaseFirestore? firestore;
   final String householdId;
   final UserProfile profile;
   final String deviceId;
   final ValueChanged<UserProfile> onChangeProfile;
   final NotificationDispatcher? notifications;
   final PopSoundPlayer? popSound;
+  final VoidCallback? onLeaveHousehold;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -54,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _isSearching = false;
   bool _isPurchasing = false;
+  String _deleteConfirmationText = '';
 
   @override
   void initState() {
@@ -878,6 +885,137 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
                 const SizedBox(height: 8),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    'Salir de esta heladera',
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
+                  subtitle: const Text(
+                    'Volverá a la pantalla de código de familia.',
+                  ),
+                  onTap: () async {
+                    final confirm = await showDialog<bool>(
+                      context: sheetContext,
+                      builder: (_) => AlertDialog(
+                        title: const Text('Salir de la heladera'),
+                        content: const Text(
+                          '¿Querés salir de esta heladera? Podrás '
+                          'ingresar otro código de familia.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(sheetContext).pop(false),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            onPressed: () =>
+                                Navigator.of(sheetContext).pop(true),
+                            child: const Text('Salir'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && !mounted) return;
+                    if (confirm == true) {
+                      Navigator.of(sheetContext).pop();
+                      await StorageService().clearHouseholdId();
+                      widget.onLeaveHousehold?.call();
+                    }
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_forever_rounded,
+                    color: Colors.redAccent,
+                  ),
+                  title: const Text(
+                    'Eliminar esta heladera',
+                    style: TextStyle(color: Colors.redAccent),
+                  ),
+                  subtitle: const Text(
+                    'Borrará todos los productos y el historial.',
+                  ),
+                  onTap: () async {
+                    final confirm1 = await showDialog<bool>(
+                      context: sheetContext,
+                      builder: (_) => AlertDialog(
+                        title: const Text('Eliminar heladera'),
+                        content: const Text(
+                          '¿Estás seguro? Esta acción borrará todos los '
+                          'productos y el historial de esta heladera. '
+                          'No se puede deshacer.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(sheetContext).pop(false),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            onPressed: () =>
+                                Navigator.of(sheetContext).pop(true),
+                            child: const Text('Eliminar'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm1 != true) return;
+
+                    // Segunda confirmación: escribir "ELIMINAR"
+                    final confirmText = await showDialog<bool>(
+                      context: sheetContext,
+                      builder: (_) => AlertDialog(
+                        title: const Text('Confirmar eliminación'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Escribí "ELIMINAR" para confirmar:',
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              autofocus: true,
+                              textCapitalization:
+                                  TextCapitalization.characters,
+                              onChanged: (value) {
+                                setState(() =>
+                                    _deleteConfirmationText = value);
+                              },
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.of(sheetContext).pop(false),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            onPressed: _deleteConfirmationText == 'ELIMINAR'
+                                ? () =>
+                                    Navigator.of(sheetContext).pop(true)
+                                : null,
+                            child: const Text('Eliminar'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmText != true) return;
+
+                    // Borrar datos de Firestore
+                    await _deleteHouseholdData();
+                    Navigator.of(sheetContext).pop();
+                    await StorageService().clearHouseholdId();
+                    widget.onLeaveHousehold?.call();
+                  },
+                ),
+                const SizedBox(height: 8),
               ],
             ),
           ),
@@ -890,6 +1028,50 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message), action: action));
+  }
+
+  /// Borra todos los datos del hogar actual en Firestore.
+  Future<void> _deleteHouseholdData() async {
+    if (widget.firestore == null) return;
+    final household = widget.firestore!
+        .collection('households')
+        .doc(widget.householdId);
+
+    // Colecciones a borrar
+    final collections = [
+      'items',
+      'activity',
+      'devices',
+    ];
+
+    for (final collection in collections) {
+      final snapshot = await household.collection(collection).get();
+      if (snapshot.docs.isEmpty) continue;
+
+      var batch = widget.firestore!.batch();
+      var count = 0;
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+        count++;
+        if (count % 450 == 0) {
+          await batch.commit();
+          batch = widget.firestore!.batch();
+        }
+      }
+      if (count > 0) {
+        await batch.commit();
+      }
+    }
+
+    // Borrar configuración de notificaciones si existe
+    final configDoc = household.collection('config').doc('notifications');
+    final configSnapshot = await configDoc.get();
+    if (configSnapshot.exists) {
+      await configDoc.delete();
+    }
+
+    // Borrar el documento del hogar
+    await household.delete();
   }
 }
 
