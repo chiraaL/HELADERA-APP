@@ -60,17 +60,6 @@ Future<void> main() async {
       householdId: savedHouseholdId,
     );
 
-    // Migrar datos del hogar legacy si el hogar nuevo está vacío.
-    // Si falla (por permisos u otro motivo), no rompemos el inicio de la app.
-    try {
-      await _migrateLegacyIfNeeded(
-        firestore: FirebaseFirestore.instance,
-        newHouseholdId: savedHouseholdId,
-      );
-    } catch (error) {
-      debugPrint('Migración de datos legacy falló (no crítico): $error');
-    }
-
     runApp(
       HeladeraApp(
         householdId: savedHouseholdId,
@@ -89,87 +78,6 @@ Future<void> main() async {
     debugPrint('Error al iniciar la app: $error');
     debugPrintStack(stackTrace: stackTrace);
     runApp(const StartupErrorApp());
-  }
-}
-
-/// Migra items y actividad del hogar legacy al nuevo hogar, solo si el nuevo
-/// hogar no tiene ítems todavía. Así el primer usuario no pierde su heladera.
-Future<void> _migrateLegacyIfNeeded({
-  required FirebaseFirestore firestore,
-  required String newHouseholdId,
-}) async {
-  final legacy = AppConfig.legacyHouseholdId;
-  if (newHouseholdId == legacy) return;
-
-  final itemsSnapshot = await firestore
-      .collection('households')
-      .doc(legacy)
-      .collection('items')
-      .limit(1)
-      .get();
-
-  if (itemsSnapshot.docs.isEmpty) return;
-
-  // Copiar todos los items del legacy al nuevo hogar.
-  final allItems = await firestore
-      .collection('households')
-      .doc(legacy)
-      .collection('items')
-      .get();
-
-  var batch = firestore.batch();
-  var count = 0;
-  for (final doc in allItems.docs) {
-    batch.set(
-      firestore
-          .collection('households')
-          .doc(newHouseholdId)
-          .collection('items')
-          .doc(doc.id),
-      Map<String, dynamic>.from(doc.data()),
-    );
-    count++;
-    if (count % 450 == 0) {
-      await batch.commit();
-      batch = firestore.batch();
-    }
-  }
-  if (count > 0) {
-    await batch.commit();
-  }
-
-  // Copiar actividad reciente (últimos 7 días, hasta 200 eventos).
-  final cutoff = Timestamp.fromDate(
-    DateTime.now().subtract(const Duration(days: 7)),
-  );
-  final activitySnapshot = await firestore
-      .collection('households')
-      .doc(legacy)
-      .collection('activity')
-      .where('createdAt', isGreaterThanOrEqualTo: cutoff)
-      .orderBy('createdAt', descending: true)
-      .limit(200)
-      .get();
-
-  var activityBatch = firestore.batch();
-  var actCount = 0;
-  for (final doc in activitySnapshot.docs) {
-    activityBatch.set(
-      firestore
-          .collection('households')
-          .doc(newHouseholdId)
-          .collection('activity')
-          .doc(doc.id),
-      Map<String, dynamic>.from(doc.data()),
-    );
-    actCount++;
-    if (actCount % 450 == 0) {
-      await activityBatch.commit();
-      activityBatch = firestore.batch();
-    }
-  }
-  if (actCount > 0) {
-    await activityBatch.commit();
   }
 }
 
