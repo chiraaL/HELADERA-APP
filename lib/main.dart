@@ -61,10 +61,15 @@ Future<void> main() async {
     );
 
     // Migrar datos del hogar legacy si el hogar nuevo está vacío.
-    await _migrateLegacyIfNeeded(
-      firestore: FirebaseFirestore.instance,
-      newHouseholdId: savedHouseholdId,
-    );
+    // Si falla (por permisos u otro motivo), no rompemos el inicio de la app.
+    try {
+      await _migrateLegacyIfNeeded(
+        firestore: FirebaseFirestore.instance,
+        newHouseholdId: savedHouseholdId,
+      );
+    } catch (error) {
+      debugPrint('Migración de datos legacy falló (no crítico): $error');
+    }
 
     runApp(
       HeladeraApp(

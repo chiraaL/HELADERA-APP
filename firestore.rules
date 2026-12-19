@@ -9,6 +9,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Permitir crear documentos de hogar (código de familia) para nuevos usuarios.
+    // Esto es necesario para la migración de datos legacy y para nuevos hogares.
+
     function validItem() {
       return request.resource.data.name is string
         && request.resource.data.name.size() > 0
