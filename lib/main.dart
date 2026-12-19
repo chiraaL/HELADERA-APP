@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-import 'config/app_config.dart';
 import 'models/user_profile.dart';
 import 'repositories/firestore_grocery_repository.dart';
 import 'repositories/grocery_repository.dart';

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/grocery_controller.dart';
@@ -149,33 +148,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ]
           : [
               IconButton(
-                onPressed: () => unawaited(
-                  _controller.setPopMuted(!_controller.popMuted),
-                ),
-                tooltip: _controller.popMuted ? 'Activar pop' : 'Silenciar pop',
-                icon: Icon(
-                  _controller.popMuted
-                      ? Icons.volume_off_rounded
-                      : Icons.volume_up_rounded,
-                ),
-              ),
-              IconButton(
                 onPressed: _startSearch,
                 tooltip: 'Buscar',
                 icon: const Icon(Icons.search_rounded),
               ),
               IconButton(
-                onPressed: _showActivity,
-                tooltip: 'Actividad reciente',
-                icon: const Icon(Icons.history_rounded),
-              ),
-              IconButton(
-                onPressed: _showFamilyCode,
-                tooltip: 'Código de familia: ${widget.householdId}',
-                icon: const Icon(
-                  Icons.qr_code_2_rounded,
-                  size: 22,
-                ),
+                onPressed: _showSettings,
+                tooltip: 'Configuración',
+                icon: const Icon(Icons.settings_rounded, size: 22),
               ),
               IconButton(
                 onPressed: _showProfileSwitcher,
@@ -838,6 +818,70 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('Cerrar'),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Hoja de configuración rápida: silenciar pop y ver código de familia.
+  void _showSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: StatefulBuilder(
+            builder: (context, setState) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Configuración',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ListTile(
+                  leading: Icon(
+                    _controller.popMuted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                  ),
+                  title: Text(
+                    _controller.popMuted ? 'Activar pop' : 'Silenciar pop',
+                  ),
+                  trailing: Switch.adaptive(
+                    value: _controller.popMuted,
+                    onChanged: (_) => setState(() {
+                      unawaited(
+                        _controller.setPopMuted(!_controller.popMuted),
+                      );
+                    }),
+                  ),
+                  onTap: () => setState(() {
+                    unawaited(
+                      _controller.setPopMuted(!_controller.popMuted),
+                    );
+                  }),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.qr_code_2_rounded),
+                  title: const Text('Código de familia'),
+                  subtitle: Text(widget.householdId),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _showFamilyCode();
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

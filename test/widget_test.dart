@@ -308,10 +308,12 @@ void main() {
     final pop = _FakePopSound();
     await _pumpApp(tester, items: _seed, popSound: pop);
 
-    expect(find.byTooltip('Silenciar pop'), findsOneWidget);
-    await tester.tap(find.byTooltip('Silenciar pop'));
+    // Abrir menú de configuración (tuerca) y silenciar pop
+    await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Activar pop'), findsOneWidget);
+    await tester.tap(find.text('Silenciar pop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Activar pop'), findsOneWidget);
 
     await tester.tap(_switchFor('Marcar Queso cremoso como no hay'));
     await tester.pumpAndSettle();
@@ -438,7 +440,8 @@ void main() {
   testWidgets('muestra el registro de los últimos 7 días', (tester) async {
     await _pumpApp(tester, items: _seed);
 
-    await tester.tap(find.byTooltip('Actividad reciente'));
+    // El registro se abre tocando el logo de la heladera (brand)
+    await tester.tap(find.byTooltip('Abrir registro de los últimos 7 días'));
     await tester.pumpAndSettle();
 
     expect(find.text('Registro de los últimos 7 días'), findsOneWidget);
